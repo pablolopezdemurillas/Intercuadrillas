@@ -212,16 +212,35 @@
   }
 
   // ---------- Pantallas ----------
+  // Aviso para instalar la app en el móvil (el enlace se pierde; el icono no).
+  const isStandalone = () => navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
+  const isMobile = () => /android|iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+  function installCard(onboarding) {
+    if (isStandalone() || !isMobile()) return '';
+    if (!onboarding && localStorage.getItem('tin_noinstall')) return '';
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent);
+    const how = ios
+      ? `<ol class="steps"><li>Ábrelo en <b>Safari</b>.</li><li>Toca <b>Compartir</b> (el cuadrado con la flecha hacia arriba).</li><li>Elige <b>"Añadir a pantalla de inicio"</b> y luego <b>Añadir</b>.</li><li>Cierra Safari y entra desde el icono nuevo.</li></ol>
+         ${onboarding ? '<p class="tiny" style="margin:6px 0 0">Hazlo <b>antes</b> de poner tu nombre: en iPhone la app instalada empieza de cero y perderías lo que hagas aquí.</p>' : ''}`
+      : (installEvt
+        ? `<button class="btn primary block" data-a="install">📲 Instalar la app</button>`
+        : `<ol class="steps"><li>Toca el menú <b>⋮</b> de Chrome (arriba a la derecha).</li><li>Elige <b>"Instalar aplicación"</b> o <b>"Añadir a pantalla de inicio"</b>.</li></ol>`);
+    return `<div class="card install-card">
+      <div class="row"><b>📲 Instala la app en tu móvil</b><span class="spacer"></span>${onboarding ? '' : '<button class="link-btn tiny" data-a="no-install">No, gracias</button>'}</div>
+      <p class="small" style="margin:6px 0 8px">Así la tienes siempre a mano con su icono y no dependes del enlace de WhatsApp.</p>
+      ${how}
+    </div>`;
+  }
+
   function renderOnboarding() {
     const s = S();
     $('#tabbar').classList.add('hidden');
     view.innerHTML = `<div class="onb">
       <h2>¡Bienvenido al Torneo Intercuadrillas Navidad!</h2>
       <p class="muted">Horarios, resultados, clasificación y la porra. Dinos quién eres y cuál es tu cuadrilla.</p>
-      ${/iphone|ipad|ipod/i.test(navigator.userAgent) && !(navigator.standalone || window.matchMedia('(display-mode: standalone)').matches)
-        ? `<div class="note" style="margin-bottom:14px">📲 <b>¿Vas a instalarla?</b> Hazlo antes de entrar (Compartir › "Añadir a pantalla de inicio") y entra desde el icono: en iPhone la app instalada empieza de cero y perderías tus porras.</div>` : ''}
-      <label class="fld" for="onb-name">Tu nombre o mote (sale en la clasificación de la porra)</label>
-      <input type="text" id="onb-name" maxlength="30" placeholder="Ej.: El Pichichi de la Peña" value="${esc(user.nombre)}">
+      ${installCard(true)}
+      <label class="fld" for="onb-name">Tu nombre (sale en la clasificación de la porra)</label>
+      <input type="text" id="onb-name" maxlength="30" placeholder="Escribe tu nombre" value="${esc(user.nombre)}">
       <div class="section-title">Tu cuadrilla</div>
       <div class="team-grid">
         ${s.equipos.map(t => `<button data-a="onb-team" data-v="${esc(t.id)}" class="${onbTeam === t.id ? 'on' : ''}">${teamMark(t, 26)}<span class="nm">${esc(t.nombre)}</span></button>`).join('')}
@@ -233,7 +252,7 @@
 
   function renderInicio() {
     const s = S();
-    let h = '';
+    let h = installCard(false);
     const now = Date.now();
     const start = L.kickoffOf(s.ajustes.fecha, '00:00').getTime();
     const dias = Math.ceil((start - now) / 86400000);
@@ -824,6 +843,7 @@
       if (!j) { toast('Toca la cara de un jugador', true); return; }
       run(() => Store.action('voto', { dispositivo: user.dispositivo, nombre: user.nombre, jugador: j }), 'Voto registrado');
     },
+    'no-install': () => { localStorage.setItem('tin_noinstall', '1'); render(true); },
     'install': async () => {
       if (!installEvt) return;
       installEvt.prompt();
@@ -946,7 +966,8 @@
   });
 
   window.addEventListener('hashchange', () => { render(true); window.scrollTo(0, 0); });
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (S()) render(); });
+  window.addEventListener('appinstalled', () => { installEvt = null; if (S()) render(); });
 
   Store.subscribe(() => {
     render();

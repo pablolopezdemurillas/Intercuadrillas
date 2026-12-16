@@ -5,7 +5,7 @@ window.CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbw9CyXLJH5MfHPdIuw-J-CmCZc-FO8tqoXqrdUkWe37YMlp7k_NbMbpmKpCaTuqmom64g/exec',
 
   // PIN de la organización en modo prueba. Con la Hoja de Google, el PIN de verdad se pone en el script.
-  VERSION: '5', // súbelo junto con CACHE de sw.js en cada publicación
+  VERSION: '6', // súbelo junto con CACHE de sw.js en cada publicación
   DEMO_PIN: '1234',
 
   // Cada cuántos segundos se buscan resultados nuevos.
