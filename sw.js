@@ -1,6 +1,6 @@
 // Service worker: permite instalar la app y abrirla aunque falle la conexión.
 // Estrategia "red primero": siempre intenta bajar la última versión y, si no hay red, usa la copia guardada.
-const CACHE = 'intercuadrillas-v4';
+const CACHE = 'intercuadrillas-v5';
 const FILES = [
   './',
   'index.html',
@@ -18,7 +18,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -33,7 +33,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // los datos de Google no se cachean aquí
   e.respondWith(
-    fetch(e.request)
+    // cache 'no-cache': pregunta siempre a GitHub si hay versión nueva (no se fía de la copia de 10 min del navegador)
+    fetch(e.request, { cache: 'no-cache' })
       .then(res => {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(e.request, copy));

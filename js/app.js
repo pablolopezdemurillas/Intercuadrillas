@@ -282,7 +282,7 @@
     const last = s.partidos.filter(m => m.jugado).slice(-3).reverse();
     if (last.length) h += `<div class="section-title">Últimos resultados</div>${last.map(matchCard).join('')}`;
 
-    h += `<p class="tiny muted center" style="margin-top:18px">${Store.lastUpdate ? 'Actualizado a las ' + hhmm(Store.lastUpdate) : ''} · <a href="#" data-a="refresh">Actualizar</a></p>`;
+    h += `<p class="tiny muted center" style="margin-top:18px">${Store.lastUpdate ? 'Actualizado a las ' + hhmm(Store.lastUpdate) : ''} · <a href="#" data-a="refresh">Actualizar</a> · versión ${esc(CONFIG.VERSION || '')}</p>`;
     view.innerHTML = h;
   }
 
@@ -964,6 +964,18 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Store.refresh(); });
   }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // Al volver a la app se comprueba si hay versión nueva; si la hay, se recarga sola.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloadPending = false;
+    const busy = () => modalMatch || modalTeam || (document.activeElement && document.activeElement.closest('input,textarea,select'));
+    const reloadNow = () => { if (!busy()) location.reload(); else reloadPending = true; };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reloadNow(); });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        if (reloadPending) { location.reload(); return; }
+        reg.update().catch(() => {});
+      });
+    }).catch(() => {});
   }
 })();
