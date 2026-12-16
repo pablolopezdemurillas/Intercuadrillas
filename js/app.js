@@ -129,6 +129,173 @@
     throw new Error('La imagen es demasiado grande');
   }
 
+  // ---------- Editor de foto: cámara en directo o galería, con el círculo de cómo quedará ----------
+  const pe = { clave: '', stream: null, facing: 'user', img: null, w: 0, h: 0, k: 1, min: 1, x: 0, y: 0, S: 280, ptrs: new Map(), resume: false };
+  let peEl = null;
+  function peOpen(clave) {
+    pe.clave = clave; pe.img = null;
+    if (!peEl) { peEl = document.createElement('div'); peEl.className = 'pe hidden'; document.body.appendChild(peEl); peBind(); }
+    peEl.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    peCamera();
+  }
+  function peClose() {
+    peStop(); pe.resume = false; pe.img = null;
+    if (!peEl) return;
+    peEl.classList.add('hidden'); peEl.innerHTML = '';
+    document.body.style.overflow = '';
+  }
+  function peStop() { if (pe.stream) { pe.stream.getTracks().forEach(t => t.stop()); pe.stream = null; } }
+  const peOpenNow = () => peEl && !peEl.classList.contains('hidden');
+  function peShell(inner, actions, hint, extra = '') {
+    pe.S = Math.min(320, Math.round(window.innerWidth * 0.84));
+    peEl.innerHTML = `<div class="pe-top"><b>Tu foto</b><button class="pe-x" data-a="pe-close" aria-label="Cerrar">✕</button></div>
+      <div class="pe-stage" style="width:${pe.S}px;height:${pe.S}px">${inner}<div class="pe-ring"></div></div>
+      ${extra}<p class="pe-hint">${hint}</p>
+      <div class="pe-actions">${actions}</div>`;
+  }
+  const peGallery = (txt = '🖼️ Galería') => `<label class="btn upl">${txt}<input type="file" accept="image/*" hidden data-pe-file></label>`;
+  async function peCamera() {
+    peStop(); pe.img = null;
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return peNoCamera('Este navegador no deja usar la cámara desde la app.');
+    peShell(`<video playsinline muted autoplay class="${pe.facing === 'user' ? 'mirror' : ''}"></video>`,
+      `${peGallery()}<button class="pe-shot" data-a="pe-shot" aria-label="Hacer foto"></button><button class="btn" data-a="pe-flip">🔄 Girar</button>`,
+      'Pon la cara dentro del círculo: es lo que se verá en la app.');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: pe.facing, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
+      const v = peEl && $('video', peEl);
+      if (!peOpenNow() || !v) { stream.getTracks().forEach(t => t.stop()); return; }
+      pe.stream = stream; v.srcObject = stream;
+      await v.play().catch(() => {});
+    } catch (err) {
+      if (!peOpenNow()) return;
+      peNoCamera(err && err.name === 'NotAllowedError'
+        ? 'No has dado permiso para usar la cámara. Puedes darlo en los ajustes del navegador o elegir una foto de la galería.'
+        : 'No se ha podido abrir la cámara.');
+    }
+  }
+  function peNoCamera(msg) {
+    peStop();
+    peShell(`<div class="pe-empty">📷</div>`,
+      `${peGallery('🖼️ Galería')}<label class="btn upl">📸 Cámara del móvil<input type="file" accept="image/*" capture="user" hidden data-pe-file></label>${navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? '<button class="btn" data-a="pe-retake">🔄 Reintentar cámara</button>' : ''}`, esc(msg));
+  }
+  function peShot() {
+    const v = $('video', peEl);
+    if (!v || !v.videoWidth) { toast('La cámara todavía no está lista', true); return; }
+    const c = document.createElement('canvas');
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    const ctx = c.getContext('2d');
+    if (pe.facing === 'user') { ctx.translate(c.width, 0); ctx.scale(-1, 1); } // se guarda tal cual se veía
+    ctx.drawImage(v, 0, 0);
+    peStop();
+    peAdjust(c, 'camera');
+  }
+  function peAdjust(src, from) {
+    let w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
+    // Las fotos de galería pueden ser enormes: se reducen para moverlas con soltura.
+    const big = Math.max(w, h);
+    if (big > 1400) {
+      const r = 1400 / big, c = document.createElement('canvas');
+      c.width = Math.round(w * r); c.height = Math.round(h * r);
+      c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+      src = c; w = c.width; h = c.height;
+    }
+    pe.img = src; pe.w = w; pe.h = h;
+    peShell('<canvas></canvas>',
+      `${from === 'camera' ? '<button class="btn" data-a="pe-retake">↺ Repetir</button>' : peGallery('🖼️ Otra')}<button class="btn primary" data-a="pe-save">✓ Usar esta foto</button>`,
+      'Arrastra para colocarla y pellizca o usa la barra para acercar.',
+      '<input type="range" class="pe-zoom" min="1" max="4" step="0.01" value="1" data-pe-zoom aria-label="Zoom">');
+    pe.min = Math.max(pe.S / w, pe.S / h); pe.k = pe.min;
+    pe.x = (pe.S - w * pe.k) / 2;
+    pe.y = (pe.S - h * pe.k) * (from === 'camera' ? 0.5 : 0.3); // en fotos verticales la cara suele estar arriba
+    const cv = $('canvas', peEl), dpr = window.devicePixelRatio || 1;
+    cv.width = cv.height = Math.round(pe.S * dpr);
+    peDraw();
+  }
+  function peDraw() {
+    const cv = peEl && $('canvas', peEl);
+    if (!cv || !pe.img) return;
+    pe.x = Math.min(0, Math.max(pe.S - pe.w * pe.k, pe.x));
+    pe.y = Math.min(0, Math.max(pe.S - pe.h * pe.k, pe.y));
+    const ctx = cv.getContext('2d'), r = cv.width / pe.S;
+    ctx.setTransform(r, 0, 0, r, 0, 0);
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, pe.S, pe.S);
+    ctx.drawImage(pe.img, pe.x, pe.y, pe.w * pe.k, pe.h * pe.k);
+    const z = $('[data-pe-zoom]', peEl);
+    if (z && document.activeElement !== z) z.value = pe.k / pe.min;
+  }
+  function peZoomTo(k, cx = pe.S / 2, cy = pe.S / 2) {
+    k = Math.max(pe.min, Math.min(pe.min * 4, k));
+    const r = k / pe.k;
+    pe.x = cx - (cx - pe.x) * r; pe.y = cy - (cy - pe.y) * r; pe.k = k;
+    peDraw();
+  }
+  function peBind() {
+    peEl.addEventListener('pointerdown', e => {
+      if (e.target.tagName !== 'CANVAS') return;
+      e.target.setPointerCapture(e.pointerId);
+      pe.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    });
+    peEl.addEventListener('pointermove', e => {
+      if (!pe.ptrs.has(e.pointerId)) return;
+      const prev = pe.ptrs.get(e.pointerId), cur = { x: e.clientX, y: e.clientY };
+      if (pe.ptrs.size === 1) {
+        pe.ptrs.set(e.pointerId, cur);
+        pe.x += cur.x - prev.x; pe.y += cur.y - prev.y; peDraw();
+      } else {
+        const [a, b] = [...pe.ptrs.values()];
+        const d0 = Math.hypot(a.x - b.x, a.y - b.y);
+        pe.ptrs.set(e.pointerId, cur);
+        const [a2, b2] = [...pe.ptrs.values()];
+        const d1 = Math.hypot(a2.x - b2.x, a2.y - b2.y);
+        const rect = e.target.getBoundingClientRect();
+        if (d0 > 0) peZoomTo(pe.k * d1 / d0, (a2.x + b2.x) / 2 - rect.left, (a2.y + b2.y) / 2 - rect.top);
+      }
+    });
+    const up = e => pe.ptrs.delete(e.pointerId);
+    peEl.addEventListener('pointerup', up);
+    peEl.addEventListener('pointercancel', up);
+    peEl.addEventListener('wheel', e => {
+      if (e.target.tagName !== 'CANVAS') return;
+      e.preventDefault();
+      const r = e.target.getBoundingClientRect();
+      peZoomTo(pe.k * (e.deltaY < 0 ? 1.1 : 0.9), e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+    peEl.addEventListener('input', e => { if (e.target.matches('[data-pe-zoom]')) peZoomTo(pe.min * Number(e.target.value)); });
+    peEl.addEventListener('change', async e => {
+      if (!e.target.matches('[data-pe-file]')) return;
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try { const im = await loadImage(file); peStop(); peAdjust(im, 'gallery'); }
+      catch (err) { toast(err.message || 'No se ha podido leer la imagen', true); }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && pe.stream) { peStop(); pe.resume = true; }
+      else if (document.visibilityState === 'visible' && pe.resume && peOpenNow() && !pe.img) { pe.resume = false; peCamera(); }
+    });
+  }
+  function peSave() {
+    if (!pe.img) return;
+    let N = 256;
+    for (let i = 0; i < 6; i++) {
+      const c = document.createElement('canvas');
+      c.width = c.height = N;
+      const ctx = c.getContext('2d'), r = N / pe.S;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.setTransform(r, 0, 0, r, 0, 0);
+      ctx.drawImage(pe.img, pe.x, pe.y, pe.w * pe.k, pe.h * pe.k);
+      const datos = c.toDataURL('image/jpeg', 0.82);
+      if (datos.length <= 46000) {
+        const clave = pe.clave;
+        peClose();
+        return run(() => Store.action('imagen', { clave, datos, dispositivo: user.dispositivo }, adminPin()), 'Foto guardada');
+      }
+      N = Math.round(N * 0.85);
+    }
+    toast('La imagen es demasiado grande', true);
+  }
+
   // ---------- Componentes ----------
   function matchCard(m) {
     const s = S();
@@ -283,7 +450,7 @@
       const me = user.jugador && player(user.jugador);
       let photoAsk = '';
       if (!me) photoAsk = `<a href="#mas" class="card ask">📸 <b>¿Juegas en ${esc(t.nombre)}?</b><div class="small muted">Dinos quién eres y sube tu foto: saldrá tu cara cuando marques. ›</div></a>`;
-      else if (!Store.img('jugador:' + me.id)) photoAsk = `<label class="card ask upl">📸 <b>Sube tu foto, ${esc(me.nombre)}</b><div class="small muted">Saldrá tu cara cuando marques y en la plantilla. ›</div><input type="file" accept="image/*" hidden data-up-clave="jugador:${esc(me.id)}" data-up-kind="foto"></label>`;
+      else if (!Store.img('jugador:' + me.id)) photoAsk = `<button class="card ask" data-a="photo-edit" data-clave="jugador:${esc(me.id)}">📸 <b>Sube tu foto, ${esc(me.nombre)}</b><div class="small muted">Saldrá tu cara cuando marques y en la plantilla. ›</div></button>`;
       h += `<div class="section-title">Tu cuadrilla</div>
         <button class="card team-card" data-a="open-team" data-id="${esc(t.id)}">
           <div class="row">${teamMark(t, 30)}<b style="font-size:18px">${esc(t.nombre)}</b><span class="spacer"></span>
@@ -516,7 +683,7 @@
     const playersHtml = `<p class="small muted" style="margin-top:0">${conFoto} de ${s.jugadores.length} jugadores tienen foto. Cada jugador puede subir la suya desde Más › Mi perfil.</p>
       <select data-a="adm-team-sel">${s.equipos.map(t => `<option value="${esc(t.id)}" ${t.id === admTeam ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select>
       <div style="margin-top:8px">${pl.map(j => `<div class="line-item">${avatar(j, 36)}<span class="muted small" style="width:30px">${esc(j.dorsal ? '#' + j.dorsal : '')}</span><span class="grow">${esc(j.nombre)}</span>
-        <label class="btn sm upl">📷<input type="file" accept="image/*" hidden data-up-clave="jugador:${esc(j.id)}" data-up-kind="foto"></label>
+        <button class="btn sm" data-a="photo-edit" data-clave="jugador:${esc(j.id)}">📷</button>
         <button class="icon-btn" title="Quitar jugador" data-a="adm-del-player" data-id="${esc(j.id)}">✕</button></div>`).join('') || '<p class="muted small">Sin jugadores.</p>'}</div>
       <div class="row" style="margin-top:8px"><input type="text" id="np-name" placeholder="Nombre" maxlength="30" style="flex:3"><input type="text" id="np-dorsal" placeholder="Dorsal" maxlength="3" inputmode="numeric" style="flex:1"><button class="btn sm primary" data-a="adm-add-player">Añadir</button></div>`;
     const timesHtml = s.partidos.map(m => {
@@ -561,7 +728,7 @@
     const has = Store.img('jugador:' + j.id);
     return `<div class="card photo-card">${avatar(j, 72)}
       <div class="grow"><b>Tu foto</b><p class="small muted" style="margin:2px 0 8px">Sale en la plantilla, en los goles y en la tabla de goleadores. Mejor una de la cara, de frente.</p>
-      <div class="row"><label class="btn sm primary upl">${has ? 'Cambiar foto' : 'Subir foto'}<input type="file" accept="image/*" hidden data-up-clave="jugador:${esc(j.id)}" data-up-kind="foto"></label>
+      <div class="row"><button class="btn sm primary" data-a="photo-edit" data-clave="jugador:${esc(j.id)}">${has ? 'Cambiar foto' : 'Subir foto'}</button>
       ${has ? `<button class="btn sm" data-a="img-del" data-clave="jugador:${esc(j.id)}">Quitar</button>` : ''}</div></div></div>`;
   }
 
@@ -631,7 +798,7 @@
         ${avatar(j, 64)}
         <div class="nm">${esc(j.nombre)}</div>
         <div class="tiny muted">${j.dorsal ? '#' + esc(j.dorsal) : '&nbsp;'}${goals[j.id] ? ` · ⚽ ${goals[j.id]}` : ''}</div>
-        ${canEditPhoto(j) ? `<label class="link-btn upl">${Store.img('jugador:' + j.id) ? 'Cambiar foto' : 'Subir foto'}<input type="file" accept="image/*" hidden data-up-clave="jugador:${esc(j.id)}" data-up-kind="foto"></label>` : ''}
+        ${canEditPhoto(j) ? `<button class="link-btn" data-a="photo-edit" data-clave="jugador:${esc(j.id)}">${Store.img('jugador:' + j.id) ? 'Cambiar foto' : 'Subir foto'}</button>` : ''}
       </div>`).join('')}</div>` : `<p class="muted small">Todavía no hay jugadores apuntados.</p>`}
       <div class="section-title">Partidos</div>
       ${matches.map(matchCard).join('')}`;
@@ -776,6 +943,12 @@
   const handlers = {
     'open-match': el => openMatch(el.dataset.id),
     'open-team': el => openTeam(el.dataset.id),
+    'photo-edit': el => peOpen(el.dataset.clave),
+    'pe-close': () => peClose(),
+    'pe-shot': () => peShot(),
+    'pe-flip': () => { pe.facing = pe.facing === 'user' ? 'environment' : 'user'; peCamera(); },
+    'pe-retake': () => peCamera(),
+    'pe-save': () => peSave(),
     'scroll-rank': () => { const r = $('#porra-ranking'); if (r) r.scrollIntoView({ behavior: 'smooth' }); },
     'img-del': el => {
       if (!confirm('¿Quitar esta imagen?')) return;
@@ -958,7 +1131,10 @@
   document.addEventListener('focusout', () => {
     setTimeout(() => { if (pendingRender) render(); }, 50);
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && (modalMatch || modalTeam)) closeModal(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (peOpenNow()) peClose(); else if (modalMatch || modalTeam) closeModal();
+  });
 
   // Botones de subir escudo/foto: son <label> con un <input type="file"> dentro.
   document.addEventListener('change', async e => {

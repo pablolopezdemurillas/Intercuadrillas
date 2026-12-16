@@ -4,7 +4,7 @@ window.CONFIG = {
   // Si se deja vacía, la app funciona en MODO PRUEBA: los datos se guardan solo en este móvil/navegador.
   API_URL: 'https://script.google.com/macros/s/AKfycbw9CyXLJH5MfHPdIuw-J-CmCZc-FO8tqoXqrdUkWe37YMlp7k_NbMbpmKpCaTuqmom64g/exec',
 
-  VERSION: '7', // súbelo junto con CACHE de sw.js en cada publicación
+  VERSION: '8', // súbelo junto con CACHE de sw.js en cada publicación
 
   // Datos del cartel.
   LUGAR: 'Pabellón Europa · Calahorra',

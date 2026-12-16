@@ -370,3 +370,24 @@ label.card.upl { display: block; }
 .card.sponsor { border-color: #6b5418; background: linear-gradient(160deg, #2a220d, var(--card) 70%); text-align: center; }
 .sponsor .sp-lbl { color: var(--gold); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
 .sponsor .sp-name { font-size: 22px; font-weight: 800; margin-top: 2px; }
+
+/* ---------- Editor de foto (cámara / galería) ---------- */
+.pe {
+  position: fixed; inset: 0; z-index: 300; background: #05080c; overflow-y: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: max(14px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+}
+.pe.hidden { display: none; }
+.pe-top { width: 100%; max-width: 420px; display: flex; align-items: center; justify-content: space-between; font-size: 17px; }
+.pe-x { background: none; border: 0; color: var(--text); font-size: 22px; padding: 6px 10px; cursor: pointer; }
+.pe-stage { position: relative; flex: none; overflow: hidden; border-radius: 18px; background: #000; margin-top: 8px; }
+.pe-stage video, .pe-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; touch-action: none; }
+.pe-stage canvas { cursor: grab; }
+.pe-stage video.mirror { transform: scaleX(-1); }
+.pe-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid rgba(255,255,255,.9); box-shadow: 0 0 0 999px rgba(5,8,12,.62); pointer-events: none; }
+.pe-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 56px; opacity: .5; }
+.pe-hint { text-align: center; color: var(--muted); font-size: 14px; max-width: 320px; margin: 0; }
+.pe-zoom { width: min(320px, 84vw); accent-color: var(--accent); }
+.pe-actions { display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; }
+.pe-shot { width: 74px; height: 74px; border-radius: 50%; border: 5px solid #fff; background: var(--accent); cursor: pointer; box-shadow: 0 0 0 3px rgba(255,255,255,.25); }
+.pe-shot:active { transform: scale(.94); }
