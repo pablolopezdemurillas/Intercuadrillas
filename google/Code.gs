@@ -22,11 +22,20 @@ const HOJAS = {
   Goles:     ['partido', 'equipo', 'jugador'],
   Porras:    ['dispositivo', 'nombre', 'partido', 'ganador', 'goleador', 'fecha'],
   Votos:     ['dispositivo', 'nombre', 'jugador', 'fecha'],
+  Imagenes:  ['clave', 'datos', 'dispositivo', 'fecha'],
 };
+
+const MAX_IMAGEN = 48000; // una celda de Google admite 50.000 caracteres
 
 // ---------------------------------------------------------------- web
 
-function doGet() {
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  if (p.accion === 'imagenes') {
+    const claves = String(p.claves || '').split(',').filter(Boolean);
+    const filas = tabla_('Imagenes').filas.filter(f => !claves.length || claves.indexOf(f.clave) >= 0);
+    return json_({ ok: true, imagenes: filas.map(f => ({ clave: f.clave, datos: f.datos, fecha: f.fecha })) });
+  }
   return json_({ ok: true, estado: leerEstado_(false) });
 }
 
@@ -75,14 +84,36 @@ function leerEstado_(fresco) {
     goles: tabla_('Goles').filas,
     porras: tabla_('Porras').filas,
     votos: tabla_('Votos').filas,
+    imagenes: indiceImagenes_(), // solo clave y fecha: las fotos se piden aparte y el móvil las guarda
   };
   try { cache.put('estado', JSON.stringify(estado), 10); } catch (err) { /* demasiado grande: sin caché */ }
   return estado;
 }
 
-function tabla_(nombre) {
-  const hoja = SpreadsheetApp.getActive().getSheetByName(nombre);
+function hoja_(nombre) {
+  const ss = SpreadsheetApp.getActive();
+  let hoja = ss.getSheetByName(nombre);
+  if (!hoja && nombre === 'Imagenes') { // pestaña nueva: se crea sola la primera vez
+    hoja = ss.insertSheet(nombre);
+    hoja.getRange(1, 1, 200, HOJAS[nombre].length).setNumberFormat('@');
+    hoja.getRange(1, 1, 1, HOJAS[nombre].length).setValues([HOJAS[nombre]]).setFontWeight('bold');
+    hoja.setFrozenRows(1);
+  }
   if (!hoja) throw new Error('Falta la pestaña ' + nombre + ' (ejecuta "preparar")');
+  return hoja;
+}
+
+function indiceImagenes_() {
+  const hoja = hoja_('Imagenes');
+  const n = hoja.getLastRow() - 1;
+  if (n < 1) return [];
+  const claves = hoja.getRange(2, 1, n, 1).getDisplayValues();
+  const fechas = hoja.getRange(2, 4, n, 1).getDisplayValues();
+  return claves.map((c, i) => ({ clave: String(c[0]).trim(), fecha: String(fechas[i][0]).trim() })).filter(x => x.clave);
+}
+
+function tabla_(nombre) {
+  const hoja = hoja_(nombre);
   const datos = hoja.getDataRange().getDisplayValues();
   const cab = (datos.shift() || []).map(h => String(h).trim());
   const filas = datos
@@ -237,6 +268,7 @@ function ejecutar_(accion, d, pin) {
     case 'jugadorBorrar': {
       esAdmin_(pin);
       borrarFilas_(tabla_('Jugadores'), j => j.id === d.id);
+      borrarFilas_(tabla_('Imagenes'), f => f.clave === 'jugador:' + d.id);
       return;
     }
     case 'hora': {
@@ -254,6 +286,58 @@ function ejecutar_(accion, d, pin) {
       const t = tabla_('Ajustes');
       const a = t.filas.find(x => x.clave === d.clave);
       if (a) actualizar_(t, a, { valor: texto_(d.valor, 40) }); else anadir_(t, { clave: d.clave, valor: texto_(d.valor, 40) });
+      return;
+    }
+    case 'imagen': {
+      const clave = String(d.clave || '');
+      const datos = String(d.datos || '');
+      const disp = texto_(d.dispositivo, 64);
+      const m = /^(escudo|jugador):([\w-]+)$/.exec(clave);
+      if (!m) throw new Error('Imagen no válida');
+      if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(datos)) throw new Error('Formato de imagen no válido');
+      if (datos.length > MAX_IMAGEN) throw new Error('La imagen es demasiado grande');
+      const t = tabla_('Imagenes');
+      const ya = t.filas.find(f => f.clave === clave);
+      if (m[1] === 'escudo') {
+        esAdmin_(pin);
+        if (!tabla_('Equipos').filas.some(x => x.id === m[2])) throw new Error('Ese equipo no existe');
+      } else {
+        if (!tabla_('Jugadores').filas.some(j => j.id === m[2])) throw new Error('Ese jugador no existe');
+        // Cada uno puede poner su propia foto; cambiar la de otro solo lo puede hacer la organización.
+        if (ya && ya.dispositivo !== disp) {
+          try { esAdmin_(pin); } catch (err) { throw new Error('Esta foto la subió otro móvil: pídele el cambio a la organización'); }
+        }
+      }
+      const fila = { clave: clave, datos: datos, dispositivo: ya ? ya.dispositivo : disp, fecha: new Date().toISOString() };
+      if (ya) actualizar_(t, ya, fila); else anadir_(t, fila);
+      return;
+    }
+    case 'imagenBorrar': {
+      const t = tabla_('Imagenes');
+      const ya = t.filas.find(f => f.clave === d.clave);
+      if (!ya) return;
+      if (!(String(d.clave).indexOf('jugador:') === 0 && ya.dispositivo === texto_(d.dispositivo, 64))) esAdmin_(pin);
+      borrarFilas_(t, f => f.clave === d.clave);
+      return;
+    }
+    case 'limpiar': {
+      // Deja el torneo como recién empezado: sin resultados, goles, porras ni votos. Equipos, jugadores y fotos se quedan.
+      esAdmin_(pin);
+      const t = tabla_('Partidos');
+      t.filas.forEach(m => {
+        if (m.gol_local !== '' || m.gol_visitante !== '' || m.pen_local !== '' || m.pen_visitante !== '' || m.jugado !== '') {
+          actualizar_(t, m, { gol_local: '', gol_visitante: '', pen_local: '', pen_visitante: '', jugado: '' });
+        }
+      });
+      ['Goles', 'Porras', 'Votos'].forEach(n => {
+        const h = hoja_(n);
+        if (h.getLastRow() > 1) h.getRange(2, 1, h.getLastRow() - 1, HOJAS[n].length).clearContent();
+      });
+      const a = tabla_('Ajustes');
+      a.filas.forEach(f => {
+        if (f.clave === 'votacion') actualizar_(a, f, { valor: 'cerrada' });
+        if (f.clave === 'orden_A' || f.clave === 'orden_B') actualizar_(a, f, { valor: '' });
+      });
       return;
     }
     default:

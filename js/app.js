@@ -23,6 +23,7 @@
 
   let drafts = {};          // porras a medio rellenar, por partido
   let modalMatch = null;    // partido abierto en la hoja inferior
+  let modalTeam = null;     // equipo abierto en la hoja inferior
   let onbTeam = user.equipo || '';
   let admTeam = '';
   let pendingRender = false;
@@ -36,9 +37,25 @@
 
   function teamTag(id, code, cls = '') {
     const t = id && team(id);
-    if (t) return `<span class="tteam ${cls}"><i class="dot" style="background:${esc(t.color)}"></i><span class="nm">${esc(t.nombre)}</span></span>`;
+    if (t) return `<span class="tteam ${cls}">${teamMark(t)}<span class="nm">${esc(t.nombre)}</span></span>`;
     return `<span class="tteam ph ${cls}"><span class="nm">${esc(L.slotLabel(S(), code))}</span></span>`;
   }
+  // Escudo del equipo (o su color si aún no tiene) y foto del jugador (o sus iniciales).
+  function teamMark(t, size = 20) {
+    const src = Store.img('escudo:' + t.id);
+    if (src) return `<img class="crest" src="${esc(src)}" style="width:${size}px;height:${size}px" alt="">`;
+    const d = size > 20 ? Math.round(size * 0.6) : 10;
+    return `<i class="dot" style="background:${esc(t.color)};width:${d}px;height:${d}px"></i>`;
+  }
+  function avatar(j, size = 32) {
+    const src = j && Store.img('jugador:' + j.id);
+    if (src) return `<img class="avatar" src="${esc(src)}" style="width:${size}px;height:${size}px" alt="">`;
+    const t = j && team(j.equipo);
+    const ini = j ? j.nombre.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() : '?';
+    return `<span class="avatar ini" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.38)}px;background:${esc(t ? t.color : '#8b9cad')}">${esc(ini)}</span>`;
+  }
+  const canEditPhoto = j => isAdmin() || user.jugador === j.id;
+
   const playerName = id => {
     if (id === 'NADIE') return 'Nadie (0-0)';
     const j = player(id);
@@ -69,8 +86,45 @@
     } finally {
       document.body.classList.remove('busy');
       render(true);
-      if (modalMatch) renderModal();
+      if (modalMatch || modalTeam) renderModal();
     }
+  }
+
+  // Recorta y comprime la imagen en el móvil antes de subirla (cabe en una celda de la hoja).
+  function loadImage(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file);
+      const im = new Image();
+      im.onload = () => { URL.revokeObjectURL(url); res(im); };
+      im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('No se ha podido leer la imagen')); };
+      im.src = url;
+    });
+  }
+  async function prepareImage(file, kind) {
+    const im = await loadImage(file);
+    const w = im.naturalWidth, h = im.naturalHeight;
+    let size = kind === 'escudo' ? 192 : 224;
+    for (let i = 0; i < 6; i++) {
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      let out;
+      if (kind === 'escudo') {
+        // El escudo entero, sin recortar, con fondo transparente.
+        const k = Math.min(size / w, size / h);
+        ctx.drawImage(im, (size - w * k) / 2, (size - h * k) / 2, w * k, h * k);
+        out = c.toDataURL('image/webp', 0.9);
+        if (!out.startsWith('data:image/webp')) out = c.toDataURL('image/png');
+      } else {
+        // Foto: recorte cuadrado centrado, un poco hacia arriba para no cortar la cara.
+        const side = Math.min(w, h);
+        ctx.drawImage(im, (w - side) / 2, (h - side) * 0.3, side, side, 0, 0, size, size);
+        out = c.toDataURL('image/jpeg', 0.8);
+      }
+      if (out.length <= 46000) return out;
+      size = Math.round(size * 0.8);
+    }
+    throw new Error('La imagen es demasiado grande');
   }
 
   // ---------- Componentes ----------
@@ -107,7 +161,7 @@
     const opts = isKO(m) ? [home, away] : [home, 'X', away];
     const btn = v => {
       const t = team(v);
-      const label = v === 'X' ? 'Empate' : `<i class="dot" style="background:${esc(t.color)}"></i><span class="nm">${esc(t.nombre)}</span>`;
+      const label = v === 'X' ? 'Empate' : `${teamMark(t, 18)}<span class="nm">${esc(t.nombre)}</span>`;
       return `<button type="button" class="${d.ganador === v ? 'on' : ''}" data-a="pick-w" data-id="${esc(m.id)}" data-v="${esc(v)}">${label}</button>`;
     };
     const optsFor = eq => s.jugadores.filter(j => j.equipo === eq)
@@ -161,7 +215,7 @@
       <input type="text" id="onb-name" maxlength="30" placeholder="Ej.: El Pichichi de la Peña" value="${esc(user.nombre)}">
       <div class="section-title">Tu cuadrilla</div>
       <div class="team-grid">
-        ${s.equipos.map(t => `<button data-a="onb-team" data-v="${esc(t.id)}" class="${onbTeam === t.id ? 'on' : ''}"><i class="dot" style="background:${esc(t.color)}"></i><span class="nm">${esc(t.nombre)}</span></button>`).join('')}
+        ${s.equipos.map(t => `<button data-a="onb-team" data-v="${esc(t.id)}" class="${onbTeam === t.id ? 'on' : ''}">${teamMark(t, 26)}<span class="nm">${esc(t.nombre)}</span></button>`).join('')}
         <button class="wide ${onbTeam === '' ? 'on' : ''}" data-a="onb-team" data-v="">Ninguna, vengo a mirar</button>
       </div>
       <button class="btn primary block" style="margin-top:20px" data-a="onb-go">Entrar</button>
@@ -186,11 +240,16 @@
       const row = gt.rows.find(r => r.team === t.id);
       myNext = s.partidos.find(m => { const tt = L.teamsOf(s, m); return !m.jugado && (tt.home === t.id || tt.away === t.id); });
       const info = row && row.pj ? `Grupo ${esc(t.grupo)} · ${row.pos}.º · ${row.pts} pts` : `Grupo ${esc(t.grupo)}`;
+      const me = user.jugador && player(user.jugador);
+      let photoAsk = '';
+      if (!me) photoAsk = `<a href="#mas" class="card ask">📸 <b>¿Juegas en ${esc(t.nombre)}?</b><div class="small muted">Dinos quién eres y sube tu foto: saldrá tu cara cuando marques. ›</div></a>`;
+      else if (!Store.img('jugador:' + me.id)) photoAsk = `<label class="card ask upl">📸 <b>Sube tu foto, ${esc(me.nombre)}</b><div class="small muted">Saldrá tu cara cuando marques y en la plantilla. ›</div><input type="file" accept="image/*" hidden data-up-clave="jugador:${esc(me.id)}" data-up-kind="foto"></label>`;
       h += `<div class="section-title">Tu cuadrilla</div>
-        <div class="card">
-          <div class="row"><i class="dot" style="background:${esc(t.color)};width:14px;height:14px"></i><b style="font-size:18px">${esc(t.nombre)}</b><span class="spacer"></span>
-          <span class="muted small">${info}</span></div>
-        </div>
+        <button class="card team-card" data-a="open-team" data-id="${esc(t.id)}">
+          <div class="row">${teamMark(t, 30)}<b style="font-size:18px">${esc(t.nombre)}</b><span class="spacer"></span>
+          <span class="muted small">${info} ›</span></div>
+        </button>
+        ${photoAsk}
         ${myNext ? `<div class="tiny muted" style="margin:0 2px 6px">Vuestro próximo partido${myNext === nextAll ? ' · ¡es el siguiente!' : ''}</div>${matchCard(myNext)}` : `<p class="muted small">No tenéis más partidos programados (de momento).</p>`}`;
     }
 
@@ -234,7 +293,7 @@
     const rows = gt.rows.map(r => {
       const t = team(r.team);
       const cls = r.pos <= 2 ? 'q' : (r.pos === 3 ? 'h' : '');
-      return `<tr class="${r.team === user.equipo ? 'me' : ''}">
+      return `<tr class="${r.team === user.equipo ? 'me' : ''} clickable" data-a="open-team" data-id="${esc(r.team)}">
         <td><span class="pos ${cls}">${r.pos}${gt.complete && r.tied ? '=' : ''}</span></td>
         <td class="l">${teamTag(t.id)}</td>
         <td>${r.pj}</td><td>${r.g}</td><td>${r.e}</td><td>${r.p}</td>
@@ -257,14 +316,14 @@
     const pichHtml = pich.length ? `<ul class="rank-list">${pich.map((r, i) => {
       if (r.goles !== last) { pos = i + 1; last = r.goles; }
       const t = team(r.jugador.equipo);
-      return `<li><span class="n ${pos <= 3 ? 'medal-' + pos : ''}">${pos}</span>
+      return `<li><span class="n ${pos <= 3 ? 'medal-' + pos : ''}">${pos}</span>${avatar(r.jugador, 40)}
         <span class="who">${esc(r.jugador.nombre)}${r.jugador.dorsal ? ' <span class="muted small">#' + esc(r.jugador.dorsal) + '</span>' : ''}
         <div class="sub">${t ? teamTag(t.id) : ''}</div></span><span class="val">${r.goles}</span></li>`;
     }).join('')}</ul>` : `<p class="muted small" style="margin:0">Todavía no hay goles apuntados.</p>`;
 
     view.innerHTML = `
       ${L.groups(s).map(groupHtml).join('')}
-      <div class="legend"><span><i style="background:#2fbf71"></i>Pasa a semifinales</span><span><i style="background:#f5c542"></i>Al partido de la honra</span></div>
+      <div class="legend"><span><i style="background:#2fbf71"></i>Pasa a semifinales</span><span><i style="background:#f5c542"></i>Al partido de la honra</span><span>Toca un equipo para ver su plantilla</span></div>
       <p class="tiny muted">Desempate: puntos, diferencia de goles, goles a favor, enfrentamiento directo y, si sigue, penaltis o moneda.</p>
       <div class="section-title">Fase final</div>
       ${ko.map(matchCard).join('')}
@@ -325,7 +384,7 @@
     const s = S();
     const st = s.ajustes.votacion;
     const res = L.mvp(s);
-    const resHtml = res.length ? `<ul class="rank-list">${res.slice(0, 5).map((r, i) => `<li><span class="n ${i < 3 ? 'medal-' + (i + 1) : ''}">${i + 1}</span><span class="who">${esc(r.jugador.nombre)}<div class="sub">${team(r.jugador.equipo) ? esc(team(r.jugador.equipo).nombre) : ''}</div></span><span class="val">${r.votos}</span></li>`).join('')}</ul>` : `<p class="muted small">Sin votos todavía.</p>`;
+    const resHtml = res.length ? `<ul class="rank-list">${res.slice(0, 5).map((r, i) => `<li><span class="n ${i < 3 ? 'medal-' + (i + 1) : ''}">${i + 1}</span>${avatar(r.jugador, 40)}<span class="who">${esc(r.jugador.nombre)}<div class="sub">${team(r.jugador.equipo) ? esc(team(r.jugador.equipo).nombre) : ''}</div></span><span class="val">${r.votos}</span></li>`).join('')}</ul>` : `<p class="muted small">Sin votos todavía.</p>`;
     if (st === 'resultados') return `<div class="card"><b>🏆 MVP del torneo</b>${resHtml}</div>`;
     if (st !== 'abierta') return `<div class="card"><b>MVP del torneo</b><p class="small muted" style="margin:6px 0 0">La votación se abrirá al terminar la Finalissima.</p>${isAdmin() ? `<hr class="sep"><div class="tiny muted">Solo lo ve la organización:</div>${resHtml}` : ''}</div>`;
     const mine = s.votos.find(v => v.dispositivo === user.dispositivo);
@@ -346,14 +405,23 @@
         ${Store.mode === 'demo' ? `<p class="tiny muted">Modo prueba: el PIN es ${esc(CONFIG.DEMO_PIN)}.</p>` : ''}</div>`;
     }
     admTeam = admTeam || (s.equipos[0] && s.equipos[0].id) || '';
-    const teamsHtml = s.equipos.map(t => `<div class="line-item">
-        <input type="color" id="tc-${esc(t.id)}" value="${esc(t.color.length === 7 ? t.color : '#8b9cad')}">
-        <input type="text" id="tn-${esc(t.id)}" value="${esc(t.nombre)}" maxlength="30" class="grow">
-        <span class="tiny muted">${esc(t.id)}</span>
-        <button class="btn sm" data-a="adm-team" data-id="${esc(t.id)}">Guardar</button></div>`).join('');
+    const teamsHtml = s.equipos.map(t => `<div class="team-edit">
+        <div class="line-item">
+          <input type="color" id="tc-${esc(t.id)}" value="${esc(t.color.length === 7 ? t.color : '#8b9cad')}">
+          <input type="text" id="tn-${esc(t.id)}" value="${esc(t.nombre)}" maxlength="30" class="grow">
+          <button class="btn sm" data-a="adm-team" data-id="${esc(t.id)}">Guardar</button>
+        </div>
+        <div class="line-item">${teamMark(t, 34)}<span class="grow tiny muted">${esc(t.id)} · ${Store.img('escudo:' + t.id) ? 'Con escudo' : 'Sin escudo (se usa el color)'}</span>
+          <label class="btn sm upl">${Store.img('escudo:' + t.id) ? 'Cambiar' : 'Subir'} escudo<input type="file" accept="image/*" hidden data-up-clave="escudo:${esc(t.id)}" data-up-kind="escudo"></label>
+          ${Store.img('escudo:' + t.id) ? `<button class="icon-btn" title="Quitar escudo" data-a="img-del" data-clave="escudo:${esc(t.id)}">✕</button>` : ''}
+        </div></div>`).join('');
     const pl = s.jugadores.filter(j => j.equipo === admTeam);
-    const playersHtml = `<select data-a="adm-team-sel">${s.equipos.map(t => `<option value="${esc(t.id)}" ${t.id === admTeam ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select>
-      <div style="margin-top:8px">${pl.map(j => `<div class="line-item"><span class="muted small" style="width:32px">${esc(j.dorsal ? '#' + j.dorsal : '')}</span><span class="grow">${esc(j.nombre)}</span><button class="icon-btn" title="Quitar" data-a="adm-del-player" data-id="${esc(j.id)}">✕</button></div>`).join('') || '<p class="muted small">Sin jugadores.</p>'}</div>
+    const conFoto = s.jugadores.filter(j => Store.img('jugador:' + j.id)).length;
+    const playersHtml = `<p class="small muted" style="margin-top:0">${conFoto} de ${s.jugadores.length} jugadores tienen foto. Cada jugador puede subir la suya desde Más › Mi perfil.</p>
+      <select data-a="adm-team-sel">${s.equipos.map(t => `<option value="${esc(t.id)}" ${t.id === admTeam ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select>
+      <div style="margin-top:8px">${pl.map(j => `<div class="line-item">${avatar(j, 36)}<span class="muted small" style="width:30px">${esc(j.dorsal ? '#' + j.dorsal : '')}</span><span class="grow">${esc(j.nombre)}</span>
+        <label class="btn sm upl">📷<input type="file" accept="image/*" hidden data-up-clave="jugador:${esc(j.id)}" data-up-kind="foto"></label>
+        <button class="icon-btn" title="Quitar jugador" data-a="adm-del-player" data-id="${esc(j.id)}">✕</button></div>`).join('') || '<p class="muted small">Sin jugadores.</p>'}</div>
       <div class="row" style="margin-top:8px"><input type="text" id="np-name" placeholder="Nombre" maxlength="30" style="flex:3"><input type="text" id="np-dorsal" placeholder="Dorsal" maxlength="3" inputmode="numeric" style="flex:1"><button class="btn sm primary" data-a="adm-add-player">Añadir</button></div>`;
     const timesHtml = s.partidos.map(m => {
       const { home, away } = L.teamsOf(s, m);
@@ -381,11 +449,24 @@
       <details class="adm"><summary>Desempates</summary><div class="in"><p class="small muted">Úsalo solo si hay un empate que no se deshace (tras penaltis o moneda).</p>${tieHtml}</div></details>
       <details class="adm"><summary>Votación MVP</summary><div class="in"><div class="seg">${vbtn('cerrada', 'Cerrada')}${vbtn('abierta', 'Abierta')}${vbtn('resultados', 'Resultados')}</div>
         <p class="tiny muted">"Resultados" cierra la votación y enseña el ganador a todo el mundo.</p></div></details>
+      <details class="adm"><summary>Borrar datos de prueba</summary><div class="in">
+        <p class="small muted" style="margin-top:0">Borra todos los resultados, goles, porras y votos, y deja la votación cerrada. Los equipos, jugadores, horarios, escudos y fotos se quedan. Úsalo antes del torneo para empezar de cero.</p>
+        <button class="btn block danger" data-a="adm-limpiar">Borrar resultados, porras y votos</button></div></details>
       ${Store.mode === 'demo' ? `<details class="adm" open><summary>Herramientas de prueba</summary><div class="in stack">
         <p class="small muted" style="margin:0">Solo existen en modo prueba, para ver cómo se comporta la app.</p>
         <button class="btn block" data-a="demo-sim">Simular el siguiente partido</button>
         <button class="btn block" data-a="demo-sim-groups">Simular toda la fase de grupos</button>
         <button class="btn block danger" data-a="demo-reset">Reiniciar datos de prueba</button></div></details>` : ''}`;
+  }
+
+  function myPhotoCard() {
+    const j = user.jugador && player(user.jugador);
+    if (!j) return '';
+    const has = Store.img('jugador:' + j.id);
+    return `<div class="card photo-card">${avatar(j, 72)}
+      <div class="grow"><b>Tu foto</b><p class="small muted" style="margin:2px 0 8px">Sale en la plantilla, en los goles y en la tabla de goleadores. Mejor una de la cara, de frente.</p>
+      <div class="row"><label class="btn sm primary upl">${has ? 'Cambiar foto' : 'Subir foto'}<input type="file" accept="image/*" hidden data-up-clave="jugador:${esc(j.id)}" data-up-kind="foto"></label>
+      ${has ? `<button class="btn sm" data-a="img-del" data-clave="jugador:${esc(j.id)}">Quitar</button>` : ''}</div></div></div>`;
   }
 
   function renderMas() {
@@ -399,8 +480,11 @@
         <input type="text" id="pf-name" maxlength="30" value="${esc(user.nombre)}">
         <label class="fld" for="pf-team">Mi cuadrilla</label>
         <select id="pf-team"><option value="">Ninguna, vengo a mirar</option>${s.equipos.map(t => `<option value="${esc(t.id)}" ${user.equipo === t.id ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select>
+        <label class="fld" for="pf-player">¿Juegas? ¿Quién eres?</label>
+        <select id="pf-player"><option value="">No juego / no salgo en la lista</option>${s.equipos.map(t => `<optgroup label="${esc(t.nombre)}">${s.jugadores.filter(j => j.equipo === t.id).map(j => `<option value="${esc(j.id)}" ${user.jugador === j.id ? 'selected' : ''}>${esc(j.nombre)}${j.dorsal ? ' #' + esc(j.dorsal) : ''}</option>`).join('')}</optgroup>`).join('')}</select>
         <button class="btn primary block" data-a="save-profile">Guardar</button>
       </div>
+      ${myPhotoCard()}
       <div class="section-title">Instalar la app</div>
       <div class="card small">
         ${installEvt ? `<button class="btn primary block" data-a="install" style="margin-bottom:10px">Instalar en este móvil</button>` : ''}
@@ -412,16 +496,47 @@
   }
 
   // ---------- Hoja del partido ----------
-  function openMatch(id) {
-    modalMatch = id;
+  function showModal() {
     renderModal();
     modal.classList.remove('hidden');
     modal.setAttribute('aria-hidden', 'false');
+    sheet.scrollTop = 0;
   }
+  function openMatch(id) { modalMatch = id; modalTeam = null; showModal(); }
+  function openTeam(id) { modalTeam = id; modalMatch = null; showModal(); }
   function closeModal() {
     modalMatch = null;
+    modalTeam = null;
     modal.classList.add('hidden');
     modal.setAttribute('aria-hidden', 'true');
+  }
+
+  // ---------- Hoja del equipo (plantilla) ----------
+  function renderTeamSheet() {
+    const s = S();
+    const t = team(modalTeam);
+    if (!t) { closeModal(); return; }
+    const gt = L.groupTable(s, t.grupo);
+    const row = gt.rows.find(r => r.team === t.id);
+    const goals = {};
+    s.goles.forEach(g => { goals[g.jugador] = (goals[g.jugador] || 0) + 1; });
+    const players = s.jugadores.filter(j => j.equipo === t.id);
+    const matches = s.partidos.filter(m => { const tt = L.teamsOf(s, m); return tt.home === t.id || tt.away === t.id; });
+    const hasCrest = Store.img('escudo:' + t.id);
+    sheet.innerHTML = `<div class="grab"></div>
+      <div class="sheet-head"><span class="muted small">Grupo ${esc(t.grupo)}${row && row.pj ? ` · ${row.pos}.º · ${row.pts} pts` : ''}</span><button class="icon-btn" data-a="close-modal" aria-label="Cerrar">✕</button></div>
+      <div class="team-hero">${teamMark(t, 84)}<h3>${esc(t.nombre)}</h3>
+        ${isAdmin() ? `<div class="row" style="justify-content:center"><label class="btn sm upl">${hasCrest ? 'Cambiar' : 'Subir'} escudo<input type="file" accept="image/*" hidden data-up-clave="escudo:${esc(t.id)}" data-up-kind="escudo"></label>${hasCrest ? `<button class="btn sm" data-a="img-del" data-clave="escudo:${esc(t.id)}">Quitar</button>` : ''}</div>` : ''}
+      </div>
+      <div class="section-title">Plantilla</div>
+      ${players.length ? `<div class="squad">${players.map(j => `<div class="pl ${user.jugador === j.id ? 'me' : ''}">
+        ${avatar(j, 64)}
+        <div class="nm">${esc(j.nombre)}</div>
+        <div class="tiny muted">${j.dorsal ? '#' + esc(j.dorsal) : '&nbsp;'}${goals[j.id] ? ` · ⚽ ${goals[j.id]}` : ''}</div>
+        ${canEditPhoto(j) ? `<label class="link-btn upl">${Store.img('jugador:' + j.id) ? 'Cambiar foto' : 'Subir foto'}<input type="file" accept="image/*" hidden data-up-clave="jugador:${esc(j.id)}" data-up-kind="foto"></label>` : ''}
+      </div>`).join('')}</div>` : `<p class="muted small">Todavía no hay jugadores apuntados.</p>`}
+      <div class="section-title">Partidos</div>
+      ${matches.map(matchCard).join('')}`;
   }
 
   function scorerSelects(m, home, away, nl, nv, picks) {
@@ -461,13 +576,14 @@
   }
 
   function renderModal() {
+    if (modalTeam) return renderTeamSheet();
     const s = S();
     const m = s.partidos.find(p => p.id === modalMatch);
     if (!m) { closeModal(); return; }
     const { home, away } = L.teamsOf(s, m);
     const side = (id, code) => {
       const t = id && team(id);
-      return t ? `<div class="side"><i class="dot" style="background:${esc(t.color)}"></i>${esc(t.nombre)}</div>` : `<div class="side ph">${esc(L.slotLabel(s, code))}</div>`;
+      return t ? `<div class="side clickable" data-a="open-team" data-id="${esc(t.id)}">${teamMark(t, 48)}${esc(t.nombre)}</div>` : `<div class="side ph">${esc(L.slotLabel(s, code))}</div>`;
     };
     const sc = m.jugado ? `<div class="sc">${m.gol_local} - ${m.gol_visitante}</div>` : `<div class="sc vs">${esc(m.hora)}</div>`;
     const pens = m.jugado && isKO(m) && m.pen_local !== null && m.gol_local === m.gol_visitante ? `<p class="center muted small" style="margin:0">Penaltis ${m.pen_local} - ${m.pen_visitante}</p>` : '';
@@ -477,7 +593,7 @@
       const list = eq => {
         const c = {};
         s.goles.filter(g => g.partido === m.id && g.equipo === eq).forEach(g => { c[g.jugador] = (c[g.jugador] || 0) + 1; });
-        return Object.entries(c).map(([id, k]) => `⚽ ${esc(playerName(id))}${k > 1 ? ' ×' + k : ''}`).join('<br>') || '<span class="muted">—</span>';
+        return Object.entries(c).map(([id, k]) => `<div class="goal">${avatar(player(id), 34)}<span>${esc(playerName(id))}${k > 1 ? ` <b>×${k}</b>` : ''}</span></div>`).join('') || '<span class="muted">—</span>';
       };
       goalsHtml = `<div class="scorers">${home ? `<div>${list(home)}</div>` : '<div></div>'}${away ? `<div>${list(away)}</div>` : '<div></div>'}</div>`;
     }
@@ -520,7 +636,8 @@
 
     $('#fecha-top').textContent = fechaLarga(s.ajustes.fecha);
     const t = user.equipo && team(user.equipo);
-    $('#me-chip').innerHTML = user.listo ? (t ? `<i class="dot" style="background:${esc(t.color)}"></i>${esc(user.nombre || t.nombre)}` : esc(user.nombre || '')) : '';
+    const meP = user.jugador && player(user.jugador);
+    $('#me-chip').innerHTML = user.listo ? `${meP && Store.img('jugador:' + meP.id) ? avatar(meP, 22) : (t ? teamMark(t, 18) : '')}${esc(user.nombre || (t ? t.nombre : ''))}` : '';
 
     let banner = '';
     if (Store.mode === 'demo') banner = `<div class="banner">Modo prueba: los datos se guardan solo en este navegador.</div>`;
@@ -549,6 +666,17 @@
 
   const handlers = {
     'open-match': el => openMatch(el.dataset.id),
+    'open-team': el => openTeam(el.dataset.id),
+    'img-del': el => {
+      if (!confirm('¿Quitar esta imagen?')) return;
+      run(() => Store.action('imagenBorrar', { clave: el.dataset.clave, dispositivo: user.dispositivo }, adminPin()), 'Imagen quitada');
+    },
+    'adm-limpiar': () => {
+      if (!confirm('Se van a borrar TODOS los resultados, goles, porras y votos. No se puede deshacer. ¿Seguro?')) return;
+      if (!confirm('¿De verdad? Última confirmación.')) return;
+      drafts = {};
+      run(() => Store.action('limpiar', {}, adminPin()), 'Datos borrados: el torneo empieza de cero');
+    },
     'close-modal': () => closeModal(),
     'refresh': () => run(() => Store.refresh(), 'Actualizado'),
     'onb-team': el => {
@@ -580,7 +708,10 @@
       const nombre = $('#pf-name').value.trim();
       if (!nombre) { toast('El nombre no puede quedar vacío', true); return; }
       const changed = nombre !== user.nombre;
-      Object.assign(user, { nombre, equipo: $('#pf-team').value });
+      const jugador = $('#pf-player').value;
+      const pj = jugador && player(jugador);
+      // Si eliges quién eres, tu cuadrilla pasa a ser la de ese jugador.
+      Object.assign(user, { nombre, jugador, equipo: pj ? pj.equipo : $('#pf-team').value });
       saveUser();
       const hasData = S().porras.some(p => p.dispositivo === user.dispositivo) || S().votos.some(v => v.dispositivo === user.dispositivo);
       if (changed && hasData) run(() => Store.action('nombre', { dispositivo: user.dispositivo, nombre }), 'Perfil guardado');
@@ -696,7 +827,27 @@
   document.addEventListener('focusout', () => {
     setTimeout(() => { if (pendingRender) render(); }, 50);
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && modalMatch) closeModal(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && (modalMatch || modalTeam)) closeModal(); });
+
+  // Botones de subir escudo/foto: son <label> con un <input type="file"> dentro.
+  document.addEventListener('change', async e => {
+    const inp = e.target;
+    if (!inp.dataset || !inp.dataset.upClave) return;
+    const f = inp.files && inp.files[0];
+    const up = { clave: inp.dataset.upClave, kind: inp.dataset.upKind };
+    inp.value = '';
+    if (!f) return;
+    let datos;
+    try {
+      toast('Preparando imagen…');
+      datos = await prepareImage(f, up.kind);
+    } catch (e) {
+      toast(e.message || 'No se ha podido leer la imagen', true);
+      return;
+    }
+    run(() => Store.action('imagen', { clave: up.clave, datos, dispositivo: user.dispositivo }, adminPin()),
+      up.kind === 'escudo' ? 'Escudo guardado' : 'Foto guardada');
+  });
 
   window.addEventListener('hashchange', () => { render(true); window.scrollTo(0, 0); });
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
@@ -704,7 +855,7 @@
   Store.subscribe(() => {
     render();
     // La hoja del partido solo se refresca sola si no se está escribiendo un resultado en ella.
-    if (modalMatch && !sheet.querySelector('[data-admin-form]') && !sheet.contains(document.activeElement)) renderModal();
+    if ((modalMatch || modalTeam) && !sheet.querySelector('[data-admin-form]') && !sheet.contains(document.activeElement)) renderModal();
   });
 
   // ---------- Arranque ----------

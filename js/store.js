@@ -92,6 +92,43 @@ const DemoServer = (() => {
       case 'jugadorBorrar': {
         admin();
         db.jugadores = db.jugadores.filter(j => j.id !== d.id);
+        db.imagenes = (db.imagenes || []).filter(i => i.clave !== 'jugador:' + d.id);
+        break;
+      }
+      case 'imagen': {
+        const clave = String(d.clave || ''), datos = String(d.datos || ''), disp = txt(d.dispositivo, 64);
+        const m = /^(escudo|jugador):([\w-]+)$/.exec(clave);
+        if (!m) throw new Error('Imagen no válida');
+        if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(datos)) throw new Error('Formato de imagen no válido');
+        if (datos.length > 48000) throw new Error('La imagen es demasiado grande');
+        db.imagenes = db.imagenes || [];
+        const ya = db.imagenes.find(i => i.clave === clave);
+        if (m[1] === 'escudo') {
+          admin();
+          if (!db.equipos.some(t => t.id === m[2])) throw new Error('Ese equipo no existe');
+        } else {
+          if (!db.jugadores.some(j => j.id === m[2])) throw new Error('Ese jugador no existe');
+          if (ya && ya.dispositivo !== disp) {
+            try { admin(); } catch (e) { throw new Error('Esta foto la subió otro móvil: pídele el cambio a la organización'); }
+          }
+        }
+        const row = { clave, datos, dispositivo: ya ? ya.dispositivo : disp, fecha: new Date().toISOString() };
+        if (ya) Object.assign(ya, row); else db.imagenes.push(row);
+        break;
+      }
+      case 'imagenBorrar': {
+        db.imagenes = db.imagenes || [];
+        const ya = db.imagenes.find(i => i.clave === d.clave);
+        if (!ya) break;
+        if (!(String(d.clave).startsWith('jugador:') && ya.dispositivo === txt(d.dispositivo, 64))) admin();
+        db.imagenes = db.imagenes.filter(i => i.clave !== d.clave);
+        break;
+      }
+      case 'limpiar': {
+        admin();
+        db.partidos.forEach(m => Object.assign(m, { gol_local: '', gol_visitante: '', pen_local: '', pen_visitante: '', jugado: '' }));
+        db.goles = []; db.porras = []; db.votos = [];
+        setAj('votacion', 'cerrada'); setAj('orden_A', ''); setAj('orden_B', '');
         break;
       }
       case 'hora': {
@@ -162,12 +199,53 @@ const DemoServer = (() => {
 })();
 
 const Store = (() => {
-  const mode = (window.CONFIG && CONFIG.API_URL) ? 'remote' : 'demo';
+  const mode = (window.CONFIG && CONFIG.API_URL && !/[?&]demo\b/.test(location.search)) ? 'remote' : 'demo';
   const LS_CACHE = 'tin_cache_v1';
   const LS_DEMO = 'tin_demo_v1';
+  const LS_IMG = 'tin_img_v1';
   let state = null, lastJson = '', lastUpdate = null, error = null;
+  let imgs = {};          // clave -> data URL
+  let syncing = false;
   const subs = [];
   const emit = () => subs.forEach(f => f());
+
+  // ----- Escudos y fotos -----
+  // En remoto, el estado solo trae "clave + fecha" de cada imagen; las fotos se bajan aparte una vez
+  // y se guardan en el móvil, así el refresco de cada 30 s sigue siendo ligero.
+  function loadImgCache() {
+    try { return JSON.parse(localStorage.getItem(LS_IMG) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function useImgCache(cache) {
+    imgs = {};
+    Object.keys(cache).forEach(k => { imgs[k] = cache[k].datos; });
+  }
+  async function syncImages() {
+    if (mode !== 'remote' || !state || syncing) return;
+    syncing = true;
+    try {
+      const cache = loadImgCache();
+      const wanted = new Map(state.imagenes.map(i => [i.clave, i.fecha]));
+      let changed = false;
+      Object.keys(cache).forEach(k => { if (!wanted.has(k)) { delete cache[k]; changed = true; } });
+      const need = [...wanted.keys()].filter(k => !cache[k] || cache[k].fecha !== wanted.get(k));
+      for (let i = 0; i < need.length; i += 20) {
+        const chunk = need.slice(i, i + 20);
+        const r = await fetch(CONFIG.API_URL + '?accion=imagenes&claves=' + encodeURIComponent(chunk.join(',')) + '&t=' + Date.now(), { cache: 'no-store' });
+        const j = await r.json();
+        if (!j.ok) break;
+        (j.imagenes || []).forEach(im => { cache[im.clave] = { fecha: im.fecha, datos: im.datos }; changed = true; });
+      }
+      if (changed) {
+        try { localStorage.setItem(LS_IMG, JSON.stringify(cache)); } catch (e) { /* sin espacio: se quedan en memoria */ }
+        useImgCache(cache);
+        emit();
+      }
+    } catch (e) {
+      /* sin conexión: se reintentará en el siguiente refresco */
+    } finally {
+      syncing = false;
+    }
+  }
 
   function demoDb() {
     let db = null;
@@ -185,6 +263,10 @@ const Store = (() => {
     error = null;
     if (mode === 'remote') {
       try { localStorage.setItem(LS_CACHE, JSON.stringify({ t: Date.now(), raw })); } catch (e) { /* sin espacio */ }
+      syncImages();
+    } else {
+      imgs = {};
+      (raw.imagenes || []).forEach(i => { if (i.datos) imgs[i.clave] = i.datos; });
     }
     return changed;
   }
@@ -211,6 +293,7 @@ const Store = (() => {
         const c = JSON.parse(localStorage.getItem(LS_CACHE) || 'null');
         if (c && c.raw) { state = Logic.normalize(c.raw); lastUpdate = new Date(c.t); }
       } catch (e) { /* caché rota */ }
+      useImgCache(loadImgCache());
     }
     return refresh();
   }
@@ -236,6 +319,7 @@ const Store = (() => {
 
   return {
     mode, init, refresh, action,
+    img: clave => imgs[clave] || null,
     subscribe: f => subs.push(f),
     get state() { return state; },
     get error() { return error; },

@@ -56,7 +56,7 @@ function buildDemoState() {
     });
   });
 
-  return { ajustes, equipos, jugadores, partidos, goles: [], porras, votos: [] };
+  return { ajustes, equipos, jugadores, partidos, goles: [], porras, votos: [], imagenes: [] };
 }
 
 const DEMO_FAKE_USERS = [

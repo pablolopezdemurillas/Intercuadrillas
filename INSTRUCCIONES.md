@@ -24,7 +24,20 @@ Abre http://localhost:8080. Sin configurar nada, la app funciona en **modo prueb
    - Quién tiene acceso: **Cualquier usuario**
 8. Copia la URL que termina en `/exec` y pégala en `js/config.js`, en `API_URL: ''`.
 
-Si más adelante cambias el script: **Implementar › Gestionar implementaciones › editar (lápiz) › Versión: nueva**. Así la URL sigue siendo la misma.
+### Actualizar el script (cuando haya una versión nueva)
+
+1. Copia el script nuevo al portapapeles (con los acentos bien):
+   ```powershell
+   Get-Content -Raw -Encoding UTF8 "C:\Users\pablo\Desktop\app_torneo\google\Code.gs" | Set-Clipboard
+   ```
+2. En el editor de Apps Script: Ctrl+A, Ctrl+V y **vuelve a poner tu PIN** en `PIN_ORGANIZACION`. Guarda.
+3. **Implementar › Gestionar implementaciones › editar (lápiz) › Versión: Nueva versión › Implementar**. Así la URL sigue siendo la misma.
+
+## Escudos y fotos
+
+- **Escudos:** Más › Organización › Equipos › "Subir escudo" (o toca un equipo en Tablas). Mejor en PNG con fondo transparente.
+- **Fotos de jugadores:** cada jugador, en Más › Mi perfil, elige "¿Quién eres?" y sube su foto. La organización puede cambiar cualquiera desde Organización › Jugadores (📷).
+- Las imágenes se recortan y comprimen en el móvil y se guardan en la pestaña **Imagenes** de la hoja.
 
 ### Qué hay en cada pestaña
 

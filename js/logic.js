@@ -42,6 +42,7 @@ const Logic = (() => {
       })).filter(p => p.dispositivo && p.partido),
       votos: (raw.votos || []).map(v => ({ dispositivo: str(v.dispositivo), nombre: str(v.nombre), jugador: str(v.jugador) }))
         .filter(v => v.dispositivo && v.jugador),
+      imagenes: (raw.imagenes || []).map(i => ({ clave: str(i.clave), fecha: str(i.fecha) })).filter(i => i.clave),
     };
     s.partidos.sort((a, b) => a.hora.localeCompare(b.hora));
     s.ajustes.fecha = parseFecha(s.ajustes.fecha) || '2027-01-02';
