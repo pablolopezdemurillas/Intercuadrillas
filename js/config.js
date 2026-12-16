@@ -11,6 +11,6 @@ window.CONFIG = {
   REFRESH_SECONDS: 30,
 
   // Puntos de la porra.
-  PUNTOS_GANADOR: 3,
-  PUNTOS_GOLEADOR: 2,
+  PUNTOS_GANADOR: 1,
+  PUNTOS_GOLEADOR: 3,
 };

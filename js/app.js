@@ -24,6 +24,8 @@
   let drafts = {};          // porras a medio rellenar, por partido
   let modalMatch = null;    // partido abierto en la hoja inferior
   let modalTeam = null;     // equipo abierto en la hoja inferior
+  let admGoals = null;      // goleadores que se están apuntando: { match, counts: { equipo: { jugador: n } } }
+  let voteDraft = '';       // jugador elegido en la votación del MVP
   let onbTeam = user.equipo || '';
   let admTeam = '';
   let pendingRender = false;
@@ -153,6 +155,16 @@
     </button>`;
   }
 
+  // Rejilla de caras para elegir un jugador (porra y votación).
+  function facePicker(action, id, groups, selected, extras = []) {
+    const tile = (v, img, label) => `<button type="button" class="face ${selected === v ? 'on' : ''}" data-a="${action}" data-id="${esc(id)}" data-v="${esc(v)}">${img}<span class="fn">${esc(label)}</span></button>`;
+    return `<div class="faces" data-picker="${esc(id)}">
+      ${groups.map(g => `<div class="faces-team">${teamMark(g.team, 16)}<span>${esc(g.team.nombre)}</span></div>
+        <div class="faces-grid">${g.players.map(j => tile(j.id, avatar(j, 46), j.nombre)).join('') || '<p class="muted small">Sin jugadores apuntados.</p>'}</div>`).join('')}
+      ${extras.length ? `<div class="faces-grid" style="margin-top:6px">${extras.map(x => tile(x.value, `<span class="avatar ini extra" style="width:46px;height:46px">${esc(x.icon)}</span>`, x.label)).join('')}</div>` : ''}
+    </div>`;
+  }
+
   function porraForm(m) {
     const s = S();
     const { home, away } = L.teamsOf(s, m);
@@ -164,21 +176,16 @@
       const label = v === 'X' ? 'Empate' : `${teamMark(t, 18)}<span class="nm">${esc(t.nombre)}</span>`;
       return `<button type="button" class="${d.ganador === v ? 'on' : ''}" data-a="pick-w" data-id="${esc(m.id)}" data-v="${esc(v)}">${label}</button>`;
     };
-    const optsFor = eq => s.jugadores.filter(j => j.equipo === eq)
-      .map(j => `<option value="${esc(j.id)}" ${d.goleador === j.id ? 'selected' : ''}>${esc(j.nombre)}${j.dorsal ? ' (' + esc(j.dorsal) + ')' : ''}</option>`).join('');
     const changed = saved && (saved.ganador !== d.ganador || saved.goleador !== d.goleador);
+    const picker = facePicker('pick-s', m.id, [home, away].map(eq => ({ team: team(eq), players: s.jugadores.filter(j => j.equipo === eq) })),
+      d.goleador, [{ value: 'NADIE', icon: '0-0', label: 'Nadie marca' }]);
     return `<div class="porra-box" data-porra="${esc(m.id)}">
       <div class="lbl">¿Quién gana?${isKO(m) ? ' <span class="tiny">(penaltis incluidos)</span>' : ''}</div>
       <div class="seg">${opts.map(btn).join('')}</div>
-      <div class="lbl">¿Máximo goleador del partido?</div>
-      <select data-a="pick-s" data-id="${esc(m.id)}">
-        <option value="">— Elige jugador —</option>
-        <optgroup label="${esc(team(home).nombre)}">${optsFor(home)}</optgroup>
-        <optgroup label="${esc(team(away).nombre)}">${optsFor(away)}</optgroup>
-        <option value="NADIE" ${d.goleador === 'NADIE' ? 'selected' : ''}>Nadie marca (0-0)</option>
-      </select>
+      <div class="lbl">¿Máximo goleador del partido? <span class="tiny">(toca su cara)</span></div>
+      ${picker}
       <div class="row" style="margin-top:10px">
-        <span class="porra-state ${saved && !changed ? 'ok' : ''}">${saved ? (changed ? 'Cambios sin guardar' : '✓ Guardada · puedes cambiarla hasta que empiece') : 'Sin guardar'}</span>
+        <span class="porra-state ${saved && !changed ? 'ok' : ''}">${saved ? (changed ? 'Cambios sin guardar' : `✓ Guardada · puedes cambiarla hasta las ${esc(m.hora)}`) : 'Sin guardar'}</span>
         <span class="spacer"></span>
         <button class="btn primary sm" data-a="save-porra" data-id="${esc(m.id)}" ${d.ganador ? '' : 'disabled'}>${saved ? 'Actualizar' : 'Guardar porra'}</button>
       </div>
@@ -211,6 +218,8 @@
     view.innerHTML = `<div class="onb">
       <h2>¡Bienvenido al Torneo Intercuadrillas Navidad!</h2>
       <p class="muted">Horarios, resultados, clasificación y la porra. Dinos quién eres y cuál es tu cuadrilla.</p>
+      ${/iphone|ipad|ipod/i.test(navigator.userAgent) && !(navigator.standalone || window.matchMedia('(display-mode: standalone)').matches)
+        ? `<div class="note" style="margin-bottom:14px">📲 <b>¿Vas a instalarla?</b> Hazlo antes de entrar (Compartir › "Añadir a pantalla de inicio") y entra desde el icono: en iPhone la app instalada empieza de cero y perderías tus porras.</div>` : ''}
       <label class="fld" for="onb-name">Tu nombre o mote (sale en la clasificación de la porra)</label>
       <input type="text" id="onb-name" maxlength="30" placeholder="Ej.: El Pichichi de la Peña" value="${esc(user.nombre)}">
       <div class="section-title">Tu cuadrilla</div>
@@ -333,50 +342,62 @@
 
   function renderPorra() {
     const s = S();
-    const open = s.partidos.filter(m => L.porraOpen(s, m));
-    const todo = open.filter(m => !myPred(m.id));
-    const done = open.filter(m => myPred(m.id));
     const rk = L.ranking(s);
-    const finished = s.partidos.filter(m => m.jugado && myPred(m.id)).reverse();
+    const me = rk.find(r => r.dispositivo === user.dispositivo);
+    const now = Date.now();
+
+    // Lo que dijiste en un partido ya cerrado, con ✓/✗ si ya se ha jugado.
+    const pickSummary = (m, p, pp) => {
+      if (!p) return `<p class="small muted" style="margin:10px 0 0">No hiciste porra en este partido.</p>`;
+      const mark = ok => pp ? (ok ? ' <span class="ok-mark">✓</span>' : ' <span class="ko-mark">✗</span>') : '';
+      const scorer = p.goleador ? (p.goleador === 'NADIE' ? 'Nadie marca' : `${avatar(player(p.goleador), 24)} ${esc(playerName(p.goleador))}`) : '<span class="muted">sin goleador</span>';
+      let real = '';
+      if (pp) {
+        const ts = L.matchTopScorers(s, m);
+        real = ts.known ? `<div class="tiny muted" style="margin-top:4px">Máximo goleador: ${[...ts.set].map(id => esc(playerName(id))).join(', ')}</div>` : '';
+      }
+      return `<div class="pick-sum"><span>Ganador: <b>${esc(winnerName(p.ganador))}</b>${mark(pp && pp.okW)}</span>
+        <span class="row" style="gap:6px">Goleador: <b class="row" style="gap:6px">${scorer}</b>${mark(pp && pp.okS)}</span>${real}</div>`;
+    };
 
     const block = m => {
       const { home, away } = L.teamsOf(s, m);
-      return `<div class="card">
-        <div class="match-meta"><span>${esc(m.hora)}</span><span>${esc(L.matchLabel(m))}</span></div>
-        <div class="match-row">${teamTag(home)}<span class="score vs">vs</span>${teamTag(away, null, 'right')}</div>
-        ${porraForm(m)}
+      const p = myPred(m.id);
+      let badge = '', body = '';
+      if (m.jugado) {
+        const pp = p ? L.porraPoints(s, p) : null;
+        badge = p ? `<span class="badge ${pp.pts ? 'pts' : 'zero'}">${pp.pts ? '+' + pp.pts : '0'} pts</span>` : `<span class="badge zero">Sin porra</span>`;
+        body = pickSummary(m, p, pp);
+      } else if (!home || !away) {
+        badge = `<span class="badge">Por decidir</span>`;
+        body = `<p class="small muted" style="margin:10px 0 0">Se abre cuando se sepa quién juega.</p>`;
+      } else if (now >= L.kickoff(s, m).getTime()) {
+        badge = `<span class="badge live">● En juego</span>`;
+        body = pickSummary(m, p, null);
+      } else {
+        badge = p ? `<span class="badge ok">✓ Hecha</span>` : `<span class="badge go">Pendiente</span>`;
+        body = user.nombre ? porraForm(m) : `<p class="small muted">Pon tu nombre en <a href="#mas">Más › Mi perfil</a> para jugar.</p>`;
+      }
+      const center = m.jugado ? `<span class="score">${m.gol_local} - ${m.gol_visitante}</span>` : `<span class="score vs">vs</span>`;
+      return `<div class="card porra-card ${m.jugado ? 'done' : ''}" id="porra-${esc(m.id)}">
+        <div class="match-meta"><span>${esc(m.hora)} · ${esc(L.matchLabel(m))}</span>${badge}</div>
+        <div class="match-row">${teamTag(home, m.local)}${center}${teamTag(away, m.visitante, 'right')}</div>
+        ${body}
       </div>`;
     };
 
-    let h = `<div class="card rules">Por cada partido: <b>${CONFIG.PUNTOS_GANADOR} pts</b> si aciertas quién gana (o el empate en la fase de grupos) y <b>${CONFIG.PUNTOS_GOLEADOR} pts</b> si aciertas el máximo goleador del partido. La porra se cierra cuando empieza el partido.</div>`;
+    let h = `<div class="card rules">Por cada partido: <b>${CONFIG.PUNTOS_GANADOR} ${CONFIG.PUNTOS_GANADOR === 1 ? 'punto' : 'pts'}</b> si aciertas quién gana (o el empate en la fase de grupos) y <b>${CONFIG.PUNTOS_GOLEADOR} pts</b> si aciertas el máximo goleador del partido. Puedes cambiar tu porra todas las veces que quieras hasta la hora del partido.</div>`;
+    if (me) h += `<button class="card my-rank" data-a="scroll-rank"><span>Vas <b>${me.pos}.º</b> de ${rk.length} · ver clasificación</span><span class="spacer"></span><b style="color:var(--gold)">${me.pts} pts</b></button>`;
 
-    if (!user.nombre) {
-      h += `<div class="card"><b>Pon tu nombre para jugar</b><p class="small muted">Ve a <a href="#mas">Más › Mi perfil</a>.</p></div>`;
-    }
+    h += `<div class="section-title">Partidos</div>${s.partidos.map(block).join('')}`;
 
-    h += `<div class="section-title">Pendientes<span class="tiny">${todo.length}</span></div>`;
-    const quedan = s.partidos.some(m => !m.jugado);
-    h += todo.length ? todo.map(block).join('')
-      : `<p class="muted small">${!quedan ? 'El torneo ha terminado. ¡Mira quién ha ganado la porra!' : 'No tienes porras pendientes.' + (open.length ? '' : ' Las de la fase final se abren cuando se sepa quién juega.')}</p>`;
-
-    if (done.length) h += `<div class="section-title">Ya hechas (aún puedes cambiarlas)</div>${done.map(block).join('')}`;
-
-    h += `<div class="section-title">Clasificación · Mejor pronosticador</div>`;
+    h += `<div class="section-title" id="porra-ranking">Clasificación · Mejor pronosticador</div>`;
     h += rk.length ? `<div class="card"><ul class="rank-list">${rk.map(r => `
         <li class="${r.dispositivo === user.dispositivo ? 'me' : ''}">
           <span class="n ${r.pos <= 3 ? 'medal-' + r.pos : ''}">${r.pos}</span>
           <span class="who">${esc(r.nombre || 'Anónimo')}<div class="sub">${r.okW} ganadores · ${r.okS} goleadores · ${r.jugadas} jugados</div></span>
           <span class="val">${r.pts}</span>
         </li>`).join('')}</ul></div>` : `<p class="muted small">Nadie ha hecho la porra todavía.</p>`;
-
-    if (finished.length) {
-      h += `<div class="section-title">Tus porras jugadas</div><div class="card"><ul class="rank-list">${finished.map(m => {
-        const p = myPred(m.id), pp = L.porraPoints(s, p);
-        return `<li><span class="who">${esc(L.matchLabel(m))} · ${m.gol_local}-${m.gol_visitante}
-          <div class="sub">Dijiste: ${esc(winnerName(p.ganador))}${pp.okW ? ' ✓' : ''} · ${esc(playerName(p.goleador))}${pp.okS ? ' ✓' : ''}</div></span>
-          <span class="val">${pp.pts}</span></li>`;
-      }).join('')}</ul></div>`;
-    }
     view.innerHTML = h;
   }
 
@@ -388,10 +409,12 @@
     if (st === 'resultados') return `<div class="card"><b>🏆 MVP del torneo</b>${resHtml}</div>`;
     if (st !== 'abierta') return `<div class="card"><b>MVP del torneo</b><p class="small muted" style="margin:6px 0 0">La votación se abrirá al terminar la Finalissima.</p>${isAdmin() ? `<hr class="sep"><div class="tiny muted">Solo lo ve la organización:</div>${resHtml}` : ''}</div>`;
     const mine = s.votos.find(v => v.dispositivo === user.dispositivo);
-    const opts = s.equipos.map(t => `<optgroup label="${esc(t.nombre)}">${s.jugadores.filter(j => j.equipo === t.id).map(j => `<option value="${esc(j.id)}" ${mine && mine.jugador === j.id ? 'selected' : ''}>${esc(j.nombre)}</option>`).join('')}</optgroup>`).join('');
+    if (!voteDraft && mine) voteDraft = mine.jugador;
+    const picker = facePicker('pick-mvp', 'mvp', s.equipos.map(t => ({ team: t, players: s.jugadores.filter(j => j.equipo === t.id) })), voteDraft);
     return `<div class="card"><b>Vota al MVP del torneo</b>
-      <p class="small muted">Un voto por móvil. Puedes cambiarlo mientras esté abierta.</p>
-      <select id="vote-sel"><option value="">— Elige jugador —</option>${opts}</select>
+      <p class="small muted">Toca la cara de tu elegido. Un voto por móvil; puedes cambiarlo mientras esté abierta.</p>
+      ${mine ? `<p class="small">Tu voto ahora: <b>${esc(playerName(mine.jugador))}</b></p>` : ''}
+      ${picker}
       <button class="btn primary block" style="margin-top:10px" data-a="vote">${mine ? 'Cambiar mi voto' : 'Votar'}</button>
       ${isAdmin() ? `<hr class="sep"><div class="tiny muted">Recuento (solo organización):</div>${resHtml}` : ''}</div>`;
   }
@@ -502,7 +525,7 @@
     modal.setAttribute('aria-hidden', 'false');
     sheet.scrollTop = 0;
   }
-  function openMatch(id) { modalMatch = id; modalTeam = null; showModal(); }
+  function openMatch(id) { modalMatch = id; modalTeam = null; admGoals = null; showModal(); }
   function openTeam(id) { modalTeam = id; modalMatch = null; showModal(); }
   function closeModal() {
     modalMatch = null;
@@ -539,23 +562,39 @@
       ${matches.map(matchCard).join('')}`;
   }
 
-  function scorerSelects(m, home, away, nl, nv, picks) {
-    const col = (eq, nGoals, list) => {
-      const js = S().jugadores.filter(j => j.equipo === eq);
-      let out = `<div><div class="tiny muted">${esc(team(eq).nombre)}</div>`;
-      for (let i = 0; i < nGoals; i++) {
-        const v = list[i] || '';
-        out += `<select data-scorer="${esc(eq)}"><option value="">Gol ${i + 1}: sin asignar</option>${js.map(j => `<option value="${esc(j.id)}" ${v === j.id ? 'selected' : ''}>${esc(j.nombre)}${j.dorsal ? ' #' + esc(j.dorsal) : ''}</option>`).join('')}</select>`;
-      }
-      return out + '</div>';
+  // Goleadores con caras: cada toque en un jugador le suma un gol; "−" se lo quita.
+  const sumGoals = eq => Object.values((admGoals && admGoals.counts[eq]) || {}).reduce((a, b) => a + b, 0);
+  function scorerGrids(home, away, nl, nv) {
+    const grid = (eq, n) => {
+      const c = admGoals.counts[eq] || {};
+      const asg = sumGoals(eq);
+      const players = S().jugadores.filter(j => j.equipo === eq);
+      return `<div class="faces-team">${teamMark(team(eq), 16)}<span>${esc(team(eq).nombre)}</span><span class="spacer"></span>
+          <span class="tiny ${asg > n ? 'warn' : 'muted'}">${asg} de ${n} ${n === 1 ? 'gol' : 'goles'}</span></div>
+        <div class="faces-grid">${players.map(j => `<div class="face-wrap">
+            <button type="button" class="face ${c[j.id] ? 'on' : ''}" data-a="adm-goal" data-team="${esc(eq)}" data-v="${esc(j.id)}">${avatar(j, 46)}${c[j.id] ? `<span class="cnt">${c[j.id]}</span>` : ''}<span class="fn">${esc(j.nombre)}</span></button>
+            ${c[j.id] ? `<button type="button" class="minus" data-a="adm-goal-minus" data-team="${esc(eq)}" data-v="${esc(j.id)}" aria-label="Quitar un gol">−</button>` : ''}
+          </div>`).join('') || '<p class="muted small">Sin jugadores apuntados.</p>'}</div>`;
     };
-    return `<div class="tiny muted" style="margin-top:12px">Goleadores (opcional)</div><div class="scorer-sel">${col(home, nl, picks[home] || [])}${col(away, nv, picks[away] || [])}</div>`;
+    return `<div class="tiny muted" style="margin-top:14px">Goleadores (opcional): toca la cara de quien marca, una vez por gol.</div>
+      ${grid(home, nl)}${grid(away, nv)}`;
+  }
+  function rerenderScorers() {
+    const m = S().partidos.find(p => p.id === modalMatch);
+    const { home, away } = L.teamsOf(S(), m);
+    const clamp = v => Math.max(0, Math.min(30, Number(v) || 0));
+    $('#adm-scorers').innerHTML = scorerGrids(home, away, clamp($('#adm-gl').value), clamp($('#adm-gv').value));
   }
 
   function adminResult(m, home, away) {
     const s = S();
-    const picks = {};
-    s.goles.filter(g => g.partido === m.id).forEach(g => { (picks[g.equipo] = picks[g.equipo] || []).push(g.jugador); });
+    if (!admGoals || admGoals.match !== m.id) {
+      admGoals = { match: m.id, counts: { [home]: {}, [away]: {} } };
+      s.goles.filter(g => g.partido === m.id).forEach(g => {
+        const c = admGoals.counts[g.equipo] || (admGoals.counts[g.equipo] = {});
+        c[g.jugador] = (c[g.jugador] || 0) + 1;
+      });
+    }
     const val = v => v === null ? '' : v;
     const nl = m.jugado ? m.gol_local : 0, nv = m.jugado ? m.gol_visitante : 0;
     return `<div class="admin-box" data-admin-form>
@@ -567,7 +606,7 @@
       </div>
       ${isKO(m) ? `<div class="tiny muted" style="margin-top:12px">Penaltis (solo si acaba en empate)</div>
       <div class="score-edit"><div><input type="number" inputmode="numeric" min="0" max="99" id="adm-pl" value="${val(m.pen_local)}"></div><span class="dash">-</span><div><input type="number" inputmode="numeric" min="0" max="99" id="adm-pv" value="${val(m.pen_visitante)}"></div></div>` : ''}
-      <div id="adm-scorers">${scorerSelects(m, home, away, nl, nv, picks)}</div>
+      <div id="adm-scorers">${scorerGrids(home, away, nl, nv)}</div>
       <div class="row" style="margin-top:14px">
         <button class="btn primary" data-a="adm-save-result" data-id="${esc(m.id)}">Guardar resultado</button>
         ${m.jugado ? `<button class="btn danger" data-a="adm-clear-result" data-id="${esc(m.id)}">Borrar resultado</button>` : ''}
@@ -658,15 +697,11 @@
   }
 
   // ---------- Acciones ----------
-  function readScorerPicks() {
-    const picks = {};
-    $$('#adm-scorers select[data-scorer]').forEach(sel => { (picks[sel.dataset.scorer] = picks[sel.dataset.scorer] || []).push(sel.value); });
-    return picks;
-  }
 
   const handlers = {
     'open-match': el => openMatch(el.dataset.id),
     'open-team': el => openTeam(el.dataset.id),
+    'scroll-rank': () => { const r = $('#porra-ranking'); if (r) r.scrollIntoView({ behavior: 'smooth' }); },
     'img-del': el => {
       if (!confirm('¿Quitar esta imagen?')) return;
       run(() => Store.action('imagenBorrar', { clave: el.dataset.clave, dispositivo: user.dispositivo }, adminPin()), 'Imagen quitada');
@@ -717,9 +752,35 @@
       if (changed && hasData) run(() => Store.action('nombre', { dispositivo: user.dispositivo, nombre }), 'Perfil guardado');
       else { toast('Perfil guardado'); render(true); }
     },
+    'adm-goal': el => {
+      const eq = el.dataset.team, j = el.dataset.v;
+      const n = Math.max(0, Number($(eq === L.teamsOf(S(), S().partidos.find(p => p.id === modalMatch)).home ? '#adm-gl' : '#adm-gv').value) || 0);
+      if (!n) { toast('Primero pon los goles de ese equipo en el marcador', true); return; }
+      if (sumGoals(eq) >= n) { toast(`Ya están asignados los ${n} goles. Usa "−" para cambiar alguno.`, true); return; }
+      const c = admGoals.counts[eq] || (admGoals.counts[eq] = {});
+      c[j] = (c[j] || 0) + 1;
+      rerenderScorers();
+    },
+    'adm-goal-minus': el => {
+      const c = admGoals.counts[el.dataset.team] || {};
+      const j = el.dataset.v;
+      if (c[j] > 1) c[j]--; else delete c[j];
+      rerenderScorers();
+    },
+    'pick-s': el => {
+      const id = el.dataset.id;
+      const d = drafts[id] || (drafts[id] = { ganador: '', goleador: '' });
+      d.goleador = d.goleador === el.dataset.v ? '' : el.dataset.v;
+      const box = el.closest('[data-picker]');
+      $$('.face', box).forEach(b => b.classList.toggle('on', b.dataset.v === d.goleador));
+    },
+    'pick-mvp': el => {
+      voteDraft = el.dataset.v;
+      $$('[data-picker="mvp"] .face').forEach(b => b.classList.toggle('on', b.dataset.v === voteDraft));
+    },
     'vote': () => {
-      const j = $('#vote-sel').value;
-      if (!j) { toast('Elige un jugador', true); return; }
+      const j = voteDraft;
+      if (!j) { toast('Toca la cara de un jugador', true); return; }
       run(() => Store.action('voto', { dispositivo: user.dispositivo, nombre: user.nombre, jugador: j }), 'Voto registrado');
     },
     'install': async () => {
@@ -746,9 +807,11 @@
         pl = $('#adm-pl').value.trim(); pv = $('#adm-pv').value.trim();
         if (pl === '' || pv === '' || Number(pl) === Number(pv)) { toast('Empate en eliminatoria: pon el resultado de los penaltis', true); return; }
       }
-      const picks = readScorerPicks();
+      if (sumGoals(home) > Number(gl) || sumGoals(away) > Number(gv)) { toast('Hay más goleadores que goles en el marcador: quita alguno con "−"', true); return; }
       const goles = [];
-      [home, away].forEach(eq => (picks[eq] || []).forEach(j => { if (j) goles.push({ equipo: eq, jugador: j }); }));
+      [home, away].forEach(eq => Object.entries(admGoals.counts[eq] || {}).forEach(([j, n]) => {
+        for (let i = 0; i < n; i++) goles.push({ equipo: eq, jugador: j });
+      }));
       run(() => Store.action('resultado', { partido: m.id, gol_local: gl, gol_visitante: gv, pen_local: pl, pen_visitante: pv, goles }, adminPin()), 'Resultado guardado');
     },
     'adm-clear-result': el => {
@@ -800,10 +863,7 @@
   document.addEventListener('change', e => {
     const el = e.target;
     const a = el.dataset && el.dataset.a;
-    if (a === 'pick-s') {
-      const d = drafts[el.dataset.id] || (drafts[el.dataset.id] = { ganador: '', goleador: '' });
-      d.goleador = el.value;
-    } else if (a === 'adm-team-sel') {
+    if (a === 'adm-team-sel') {
       admTeam = el.value;
       render(true);
       const det = $$('details.adm')[1]; if (det) det.open = true;
@@ -816,12 +876,7 @@
   });
 
   document.addEventListener('input', e => {
-    if (e.target.dataset && e.target.dataset.a === 'adm-goals') {
-      const m = S().partidos.find(p => p.id === modalMatch);
-      const { home, away } = L.teamsOf(S(), m);
-      const clamp = v => Math.max(0, Math.min(20, Number(v) || 0));
-      $('#adm-scorers').innerHTML = scorerSelects(m, home, away, clamp($('#adm-gl').value), clamp($('#adm-gv').value), readScorerPicks());
-    }
+    if (e.target.dataset && e.target.dataset.a === 'adm-goals') rerenderScorers();
   });
 
   document.addEventListener('focusout', () => {
@@ -860,6 +915,8 @@
 
   // ---------- Arranque ----------
   render();
+  // Cada minuto se repinta para que las porras se cierren solas a la hora del partido.
+  setInterval(() => { if (S() && document.visibilityState === 'visible' && !modalMatch && !modalTeam) render(); }, 60000);
   Store.init();
   if (Store.mode === 'remote') {
     setInterval(() => { if (document.visibilityState === 'visible') Store.refresh(); }, (CONFIG.REFRESH_SECONDS || 30) * 1000);

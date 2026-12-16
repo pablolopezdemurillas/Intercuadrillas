@@ -69,4 +69,4 @@ Todo se puede cambiar desde la propia app (Más › Organización), pero si hace
 - Puntos: 3 por victoria, 1 por empate y 0 por derrota.
 - Desempate: diferencia de goles, goles a favor y enfrentamiento directo. Si sigue el empate, la organización lo decide (penaltis o moneda) en Más › Organización › Desempates.
 - Fase final: semifinales 1.ºA–2.ºB y 2.ºA–1.ºB, El partido de la honra (3.ºA–3.ºB) y la Finalissima. Si hay empate, penaltis directos.
-- Porra: 3 puntos por acertar quién gana y 2 por acertar el máximo goleador del partido. Se cierra cuando empieza el partido.
+- Porra: 1 punto por acertar quién gana y 3 por acertar el máximo goleador del partido. Se cierra cuando empieza el partido.

@@ -306,12 +306,18 @@ const Store = (() => {
       setRaw(db);
       return { ok: true };
     }
-    const r = await fetch(CONFIG.API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // evita la comprobación CORS previa
-      body: JSON.stringify({ accion, datos, pin }),
-    });
-    const j = await r.json();
+    let j;
+    for (let intento = 0; intento < 3; intento++) {
+      const r = await fetch(CONFIG.API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // evita la comprobación CORS previa
+        body: JSON.stringify({ accion, datos, pin }),
+      });
+      j = await r.json();
+      // Si el servidor estaba ocupado no ha guardado nada: se reintenta solo.
+      if (j.ok || !/mucha gente/i.test(j.error || '')) break;
+      await new Promise(res => setTimeout(res, 1500 + Math.random() * 1500));
+    }
     if (!j.ok) throw new Error(j.error || 'Error del servidor');
     if (j.estado) setRaw(j.estado);
     return j;

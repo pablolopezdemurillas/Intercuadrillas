@@ -294,3 +294,35 @@ button.card { display: block; width: 100%; text-align: left; cursor: pointer; fo
 
 label.upl { cursor: pointer; display: inline-block; }
 label.card.upl { display: block; }
+
+/* ---------- Selector de caras ---------- */
+.faces-team { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); margin: 10px 0 6px; }
+.faces-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+.face {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 6px 2px; border-radius: 12px; border: 1px solid transparent; background: #0f1821; cursor: pointer; min-width: 0;
+}
+.face .fn { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.face.on { border-color: var(--accent); background: rgba(47, 191, 113, .16); }
+.face.on .avatar { box-shadow: 0 0 0 3px var(--accent); }
+.avatar.extra { background: var(--card2) !important; color: var(--muted); font-size: 14px !important; }
+.face-wrap { position: relative; }
+.face-wrap .face { width: 100%; }
+.face .cnt {
+  position: absolute; top: 2px; right: 4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+  background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+}
+.face-wrap .minus {
+  position: absolute; top: 2px; left: 4px; width: 22px; height: 22px; border-radius: 50%; border: 0;
+  background: var(--danger); color: #fff; font-weight: 800; font-size: 15px; line-height: 1; cursor: pointer;
+}
+.warn { color: var(--danger); font-weight: 700; }
+
+/* ---------- Porra ---------- */
+.badge.live { background: #3a1513; color: #ff8a80; }
+.porra-card .match-meta { align-items: center; }
+.porra-card.done { opacity: .92; }
+.pick-sum { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; font-size: 14px; }
+.ok-mark { color: #7fe0a8; font-weight: 800; }
+.ko-mark { color: var(--danger); font-weight: 800; }
+.my-rank { display: flex !important; align-items: center; gap: 8px; }
