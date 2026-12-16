@@ -326,3 +326,37 @@ label.card.upl { display: block; }
 .ok-mark { color: #7fe0a8; font-weight: 800; }
 .ko-mark { color: var(--danger); font-weight: 800; }
 .my-rank { display: flex !important; align-items: center; gap: 8px; }
+
+/* ---------- Cuadro de la fase final ---------- */
+.bracket { margin-top: 4px; }
+.br-semis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.br-card {
+  display: block; width: 100%; text-align: left; cursor: pointer; min-width: 0;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px;
+}
+.br-card.mine { border-color: var(--accent); }
+.br-head { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--muted); margin-bottom: 4px; white-space: nowrap; }
+.br-head span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.br-row { display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: 13px; min-width: 0; }
+.br-row + .br-row { border-top: 1px solid var(--line); }
+.br-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.br-row .nm.ph { color: var(--muted); font-style: italic; font-size: 12px; }
+.br-row .g { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.br-row .g small { font-weight: 600; color: var(--muted); font-size: 11px; }
+.br-row.win .nm { font-weight: 800; }
+.br-row.lose { opacity: .5; }
+
+/* Ramas: bajan desde el centro de cada semifinal, se juntan y bajan a la final */
+.br-conn { position: relative; height: 40px; }
+.br-conn span { position: absolute; border-color: #3a4b5d; border-style: solid; border-width: 0; }
+.br-conn .br-l { left: calc(25% - 3px); width: calc(25% + 3px); top: 0; height: 20px; border-left-width: 2px; border-bottom-width: 2px; border-bottom-left-radius: 10px; }
+.br-conn .br-r { right: calc(25% - 3px); width: calc(25% + 3px); top: 0; height: 20px; border-right-width: 2px; border-bottom-width: 2px; border-bottom-right-radius: 10px; }
+.br-conn .br-m { left: calc(50% - 1px); top: 20px; height: 20px; border-left-width: 2px; }
+.br-conn span.on { border-color: var(--gold); }
+
+.br-final { width: 68%; margin: 0 auto; text-align: center; }
+.br-trophy { font-size: 22px; line-height: 1; margin-bottom: 4px; }
+.br-card.final { border: 1px solid #6b5418; background: linear-gradient(160deg, #2a220d, var(--card) 70%); text-align: left; }
+.br-card.final .br-head span:first-child { color: var(--gold); font-weight: 800; text-transform: uppercase; letter-spacing: .6px; }
+.br-champ { margin-top: 8px; font-size: 14px; color: var(--gold); display: flex; align-items: center; justify-content: center; gap: 6px; }
+.br-card.honra .br-head span:first-child { color: var(--gold); font-weight: 700; }

@@ -317,6 +317,47 @@
         <tbody>${rows}</tbody></table>${note}</div>`;
   }
 
+  // Cuadro: Semifinal 1 a la izquierda, Semifinal 2 a la derecha, ramas que bajan a la Finalissima
+  // y, debajo del todo, el partido de la honra.
+  function bracketCard(m, cls = '') {
+    const s = S();
+    const { home, away } = L.teamsOf(s, m);
+    const w = L.winnerOf(s, m);
+    const mine = user.equipo && (home === user.equipo || away === user.equipo);
+    const pens = m.jugado && m.gol_local === m.gol_visitante && m.pen_local !== null && m.pen_visitante !== null;
+    const row = (id, code, g, p) => `<div class="br-row ${m.jugado && w ? (w === id ? 'win' : 'lose') : ''}">
+        ${id ? teamMark(team(id), 18) : '<i class="dot" style="background:var(--line)"></i>'}
+        <span class="nm ${id ? '' : 'ph'}">${esc(id ? team(id).nombre : L.slotLabel(s, code))}</span>
+        <span class="g">${m.jugado ? g + (pens ? `<small> (${p})</small>` : '') : ''}</span>
+      </div>`;
+    return `<button class="br-card ${cls} ${mine ? 'mine' : ''}" data-a="open-match" data-id="${esc(m.id)}">
+      <div class="br-head"><span>${esc(L.matchLabel(m))}</span><span>${esc(m.hora)}</span></div>
+      ${row(home, m.local, m.gol_local, m.pen_local)}
+      ${row(away, m.visitante, m.gol_visitante, m.pen_visitante)}
+    </button>`;
+  }
+
+  function bracketHtml(ko) {
+    const s = S();
+    const semis = ko.filter(m => m.fase === 'semifinal');
+    const fin = ko.find(m => m.fase === 'final');
+    const honra = ko.find(m => m.fase === 'honra');
+    if (semis.length !== 2 || !fin) return ko.map(matchCard).join(''); // formato distinto: lista normal
+    const champ = fin.jugado ? L.winnerOf(s, fin) : null;
+    const known = semis.map(m => !!L.winnerOf(s, m));
+    return `<div class="bracket">
+        <div class="br-semis">${bracketCard(semis[0])}${bracketCard(semis[1])}</div>
+        <div class="br-conn"><span class="br-l ${known[0] ? 'on' : ''}"></span><span class="br-r ${known[1] ? 'on' : ''}"></span><span class="br-m ${known[0] && known[1] ? 'on' : ''}"></span></div>
+        <div class="br-final">
+          <div class="br-trophy">🏆</div>
+          ${bracketCard(fin, 'final')}
+          ${champ && team(champ) ? `<div class="br-champ">${teamMark(team(champ), 22)} <b>${esc(team(champ).nombre)}</b> campeón</div>` : ''}
+        </div>
+      </div>
+      ${honra ? `<div class="br-honra"><div class="section-title" style="margin-top:18px">${esc(L.matchLabel(honra))}</div>${bracketCard(honra, 'honra')}</div>` : ''}
+      ${ko.filter(m => !semis.includes(m) && m !== fin && m !== honra).map(matchCard).join('')}`;
+  }
+
   function renderTablas() {
     const s = S();
     const ko = s.partidos.filter(m => m.fase !== 'grupo');
@@ -335,7 +376,7 @@
       <div class="legend"><span><i style="background:#2fbf71"></i>Pasa a semifinales</span><span><i style="background:#f5c542"></i>Al partido de la honra</span><span>Toca un equipo para ver su plantilla</span></div>
       <p class="tiny muted">Desempate: puntos, diferencia de goles, goles a favor, enfrentamiento directo y, si sigue, penaltis o moneda.</p>
       <div class="section-title">Fase final</div>
-      ${ko.map(matchCard).join('')}
+      ${bracketHtml(ko)}
       <div class="section-title">Máximos goleadores</div>
       <div class="card">${pichHtml}</div>`;
   }
