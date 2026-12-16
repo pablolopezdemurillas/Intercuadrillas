@@ -2,9 +2,9 @@
 window.CONFIG = {
   // URL de la "Aplicación web" del script de Google (ver INSTRUCCIONES.md).
   // Si se deja vacía, la app funciona en MODO PRUEBA: los datos se guardan solo en este móvil/navegador.
-  API_URL: 'https://script.google.com/macros/s/AKfycbw9CyXLJH5MfHPdIuw-J-CmCZc-FO8tqoXqrdUkWe37YMlp7k_NbMbpmKpCaTuqmom64g/exec',
+  API_URL: 'https://script.google.com/macros/s/AKfycbzrPSyoPkQm5rwTC3tC899h3sN7f-UmYvnINvrrwFW8rNNj7bp2sYDoG1ZKSNgC2SK27g/exec',
 
-  VERSION: '9', // súbelo junto con CACHE de sw.js en cada publicación
+  VERSION: '10', // súbelo junto con CACHE de sw.js en cada publicación
 
   // Datos del cartel.
   LUGAR: 'Pabellón Europa · Calahorra',
