@@ -47,6 +47,7 @@ const Logic = (() => {
     s.partidos.sort((a, b) => a.hora.localeCompare(b.hora));
     s.ajustes.fecha = parseFecha(s.ajustes.fecha) || '2027-01-02';
     s.ajustes.votacion = s.ajustes.votacion || 'cerrada';
+    s.ajustes.modo = s.ajustes.modo === 'sencillo' ? 'sencillo' : 'completo';
     return s;
   }
 

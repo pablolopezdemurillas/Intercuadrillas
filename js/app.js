@@ -35,7 +35,14 @@
   const team = id => S().equipos.find(t => t.id === id);
   const player = id => S().jugadores.find(j => j.id === id);
   const myPred = mid => S().porras.find(p => p.dispositivo === user.dispositivo && p.partido === mid);
-  const tab = () => { const h = location.hash.replace('#', ''); return TABS.includes(h) ? h : 'inicio'; };
+  // Modo completo (porra, jugadores, fotos, goleadores, MVP) o sencillo (solo partidos y clasificación).
+  const full = () => !S() || S().ajustes.modo !== 'sencillo';
+  const SIMPLE_TABS = ['partidos', 'tablas', 'mas'];
+  const tab = () => {
+    const h = location.hash.replace('#', '');
+    if (!full()) return SIMPLE_TABS.includes(h) ? h : 'partidos';
+    return TABS.includes(h) ? h : 'inicio';
+  };
 
   function teamTag(id, code, cls = '') {
     const t = id && team(id);
@@ -308,10 +315,10 @@
       ? `<div class="pens">Penaltis ${m.pen_local} - ${m.pen_visitante}</div>` : '';
     let badge = '';
     const p = myPred(m.id);
-    if (m.jugado && p) {
+    if (full() && m.jugado && p) {
       const pp = L.porraPoints(s, p);
       badge = pp && pp.pts ? `<span class="badge pts">+${pp.pts} pts en tu porra</span>` : `<span class="badge zero">0 pts en tu porra</span>`;
-    } else if (L.porraOpen(s, m)) {
+    } else if (full() && L.porraOpen(s, m)) {
       badge = p ? `<span class="badge ok">✓ Porra hecha</span>` : `<span class="badge go">¡Haz tu porra!</span>`;
     }
     return `<button class="match ${mine ? 'mine' : ''}" data-a="open-match" data-id="${esc(m.id)}">
@@ -407,7 +414,7 @@
     return `<div class="card sponsor">
       <div class="tiny sp-lbl">Patrocinador oficial</div>
       <div class="sp-name">🍹 ${p}</div>
-      <p class="small" style="margin:6px 0 0">La inscripción del torneo es gracias a <b>${p}</b> y, de comisión, <b>cada jugador se lleva un cubata</b>. El <b>MVP</b> y el <b>mejor pronosticador</b> de la porra se llevan premio. ¡Pasad a darles las gracias!</p>
+      <p class="small" style="margin:6px 0 0">La inscripción del torneo es gracias a <b>${p}</b> y, de comisión, <b>cada jugador se lleva un cubata</b>. ${full() ? 'El <b>MVP</b> y el <b>mejor pronosticador</b> de la porra se llevan premio. ' : ''}¡Pasad a darles las gracias!</p>
     </div>`;
   }
 
@@ -416,11 +423,11 @@
     $('#tabbar').classList.add('hidden');
     view.innerHTML = `<div class="onb">
       <h2>¡Bienvenido al Torneo Intercuadrillas Navidad!</h2>
-      <p class="muted">Horarios, resultados, clasificación y la porra. Dinos quién eres y cuál es tu cuadrilla.</p>
+      <p class="muted">${full() ? 'Horarios, resultados, clasificación y la porra. Dinos quién eres y cuál es tu cuadrilla.' : 'Horarios, resultados y clasificación. Elige tu cuadrilla y te enseñamos cuándo jugáis.'}</p>
       ${installCard(true)}
-      <label class="fld" for="onb-name">Tu nombre (sale en la clasificación de la porra)</label>
-      <input type="text" id="onb-name" maxlength="30" placeholder="Escribe tu nombre" value="${esc(user.nombre)}">
-      <div class="section-title">Tu cuadrilla</div>
+      ${full() ? `<label class="fld" for="onb-name">Tu nombre (sale en la clasificación de la porra)</label>
+      <input type="text" id="onb-name" maxlength="30" placeholder="Escribe tu nombre" value="${esc(user.nombre)}">` : ''}
+      <div class="section-title">${full() ? 'Tu cuadrilla' : '¿Cuál es tu cuadrilla?'}</div>
       <div class="team-grid">
         ${s.equipos.map(t => `<button data-a="onb-team" data-v="${esc(t.id)}" class="${onbTeam === t.id ? 'on' : ''}">${teamMark(t, 26)}<span class="nm">${esc(t.nombre)}</span></button>`).join('')}
         <button class="wide ${onbTeam === '' ? 'on' : ''}" data-a="onb-team" data-v="">Ninguna, vengo a mirar</button>
@@ -429,15 +436,18 @@
     </div>`;
   }
 
+  function countdownHtml() {
+    const s = S();
+    const dias = Math.ceil((L.kickoffOf(s.ajustes.fecha, '00:00').getTime() - Date.now()) / 86400000);
+    if (dias <= 0) return '';
+    return `<div class="card hero"><div class="muted small">Faltan</div><div class="big">${dias} ${dias === 1 ? 'día' : 'días'}</div><div class="muted small">${esc(fechaLarga(s.ajustes.fecha))} · primer partido a las ${esc(s.partidos[0] ? s.partidos[0].hora : '')}</div>${CONFIG.LUGAR ? `<div class="muted small">📍 ${esc(CONFIG.LUGAR)}</div>` : ''}</div>`;
+  }
+
   function renderInicio() {
     const s = S();
     let h = installCard(false);
     const now = Date.now();
-    const start = L.kickoffOf(s.ajustes.fecha, '00:00').getTime();
-    const dias = Math.ceil((start - now) / 86400000);
-    if (dias > 0) {
-      h += `<div class="card hero"><div class="muted small">Faltan</div><div class="big">${dias} ${dias === 1 ? 'día' : 'días'}</div><div class="muted small">${esc(fechaLarga(s.ajustes.fecha))} · primer partido a las ${esc(s.partidos[0] ? s.partidos[0].hora : '')}</div>${CONFIG.LUGAR ? `<div class="muted small">📍 ${esc(CONFIG.LUGAR)}</div>` : ''}</div>`;
-    }
+    h += countdownHtml();
 
     const nextAll = s.partidos.find(m => !m.jugado);
     let myNext = null;
@@ -489,10 +499,20 @@
     const s = S();
     const manana = s.partidos.filter(m => m.fase === 'grupo');
     const tarde = s.partidos.filter(m => m.fase !== 'grupo');
-    view.innerHTML = `
+    let top = '';
+    if (!full()) {
+      top = installCard(false) + countdownHtml();
+      const t = user.equipo && team(user.equipo);
+      if (t) {
+        const next = s.partidos.find(m => { const tt = L.teamsOf(s, m); return !m.jugado && (tt.home === t.id || tt.away === t.id); });
+        top += `<div class="section-title">Cuándo juega ${esc(t.nombre)}</div>${next ? matchCard(next) : '<p class="muted small">No tenéis más partidos programados (de momento).</p>'}`;
+      }
+    }
+    view.innerHTML = `${top}
       <div class="section-title">Mañana · Fase de grupos</div>${manana.map(matchCard).join('')}
       <div class="section-title">Tarde · Fase final</div>${tarde.map(matchCard).join('')}
-      <p class="tiny muted center">Partidos de 2 × 15 min con 5 min de descanso. Toca un partido para ver los goleadores y hacer tu porra.</p>`;
+      <p class="tiny muted center">Partidos de 2 × 15 min con 5 min de descanso. ${full() ? 'Toca un partido para ver los goleadores y hacer tu porra.' : 'Toca un partido para ver el resultado.'}</p>
+      ${full() ? '' : sponsorCard()}`;
   }
 
   function groupHtml(g) {
@@ -572,12 +592,12 @@
 
     view.innerHTML = `
       ${L.groups(s).map(groupHtml).join('')}
-      <div class="legend"><span><i style="background:#2fbf71"></i>Pasa a semifinales</span><span><i style="background:#f5c542"></i>Al partido de la honra</span><span>Toca un equipo para ver su plantilla</span></div>
+      <div class="legend"><span><i style="background:#2fbf71"></i>Pasa a semifinales</span><span><i style="background:#f5c542"></i>Al partido de la honra</span><span>Toca un equipo para ver ${full() ? 'su plantilla' : 'sus partidos'}</span></div>
       <p class="tiny muted">Desempate: puntos, diferencia de goles, goles a favor, enfrentamiento directo y, si sigue, penaltis o moneda.</p>
       <div class="section-title">Fase final</div>
       ${bracketHtml(ko)}
-      <div class="section-title">Máximos goleadores</div>
-      <div class="card">${pichHtml}</div>`;
+      ${full() ? `<div class="section-title">Máximos goleadores</div>
+      <div class="card">${pichHtml}</div>` : ''}`;
   }
 
   function renderPorra() {
@@ -704,13 +724,21 @@
 
     return `<div class="section-title">Organización <span class="tiny"><a href="#" data-a="admin-logout">Salir</a></span></div>
       <p class="small muted" style="margin-top:0">Para apuntar un resultado, toca el partido en la pestaña Partidos.</p>
+      <div class="card stack">
+        <b>Modo de la app</b>
+        <div class="seg"><button class="${full() ? 'on' : ''}" data-a="adm-modo" data-v="completo">Completa</button><button class="${full() ? '' : 'on'}" data-a="adm-modo" data-v="sencillo">Sencilla</button></div>
+        <p class="tiny muted" style="margin:0">${full()
+          ? '<b>Completa:</b> porra, jugadores con foto, goleadores y votación del MVP.'
+          : '<b>Sencilla:</b> solo partidos y clasificación. Cada uno elige su cuadrilla y ya. No se pide nombre, ni jugador, ni foto.'}
+          Se aplica a todos los móviles en menos de un minuto y no se borra nada al cambiar.</p>
+      </div>
       <details class="adm"><summary>Equipos</summary><div class="in">${teamsHtml}</div></details>
-      <details class="adm"><summary>Jugadores</summary><div class="in">${playersHtml}</div></details>
+      <details class="adm" ${full() ? '' : 'style="display:none"'}><summary>Jugadores</summary><div class="in">${playersHtml}</div></details>
       <details class="adm"><summary>Horarios y fecha</summary><div class="in">
         <div class="line-item"><span class="grow small"><b>Fecha del torneo</b></span><input type="date" style="width:160px" value="${esc(s.ajustes.fecha)}" data-a="adm-fecha"></div>
         ${timesHtml}</div></details>
       <details class="adm"><summary>Desempates</summary><div class="in"><p class="small muted">Úsalo solo si hay un empate que no se deshace (tras penaltis o moneda).</p>${tieHtml}</div></details>
-      <details class="adm"><summary>Votación MVP</summary><div class="in"><div class="seg">${vbtn('cerrada', 'Cerrada')}${vbtn('abierta', 'Abierta')}${vbtn('resultados', 'Resultados')}</div>
+      <details class="adm" ${full() ? '' : 'style="display:none"'}><summary>Votación MVP</summary><div class="in"><div class="seg">${vbtn('cerrada', 'Cerrada')}${vbtn('abierta', 'Abierta')}${vbtn('resultados', 'Resultados')}</div>
         <p class="tiny muted">"Resultados" cierra la votación y enseña el ganador a todo el mundo.</p></div></details>
       <details class="adm"><summary>Borrar datos de prueba</summary><div class="in">
         <p class="small muted" style="margin-top:0">Borra todos los resultados, goles, porras y votos, y deja la votación cerrada. Los equipos, jugadores, horarios, escudos y fotos se quedan. Úsalo antes del torneo para empezar de cero.</p>
@@ -735,6 +763,18 @@
   function renderMas() {
     const s = S();
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (!full()) {
+      view.innerHTML = `${installCard(false)}
+        <div class="section-title">Mi cuadrilla</div>
+        <div class="card stack">
+          <select id="pf-team"><option value="">Ninguna, vengo a mirar</option>${s.equipos.map(t => `<option value="${esc(t.id)}" ${user.equipo === t.id ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select>
+          <button class="btn primary block" data-a="save-team">Guardar</button>
+        </div>
+        ${adminHtml()}
+        ${sponsorCard()}
+        <p class="tiny muted center" style="margin-top:14px">${CONFIG.ORGANIZA ? 'Organiza: ' + esc(CONFIG.ORGANIZA) : ''}${CONFIG.PATROCINADOR ? ' · Patrocina: ' + esc(CONFIG.PATROCINADOR) : ''} · versión ${esc(CONFIG.VERSION || '')}</p>`;
+      return;
+    }
     view.innerHTML = `
       <div class="section-title">Votación</div>${voteHtml()}
       <div class="section-title">Mi perfil</div>
@@ -793,13 +833,12 @@
       <div class="team-hero">${teamMark(t, 84)}<h3>${esc(t.nombre)}</h3>
         ${isAdmin() ? `<div class="row" style="justify-content:center"><label class="btn sm upl">${hasCrest ? 'Cambiar' : 'Subir'} escudo<input type="file" accept="image/*" hidden data-up-clave="escudo:${esc(t.id)}" data-up-kind="escudo"></label>${hasCrest ? `<button class="btn sm" data-a="img-del" data-clave="escudo:${esc(t.id)}">Quitar</button>` : ''}</div>` : ''}
       </div>
-      <div class="section-title">Plantilla</div>
-      ${players.length ? `<div class="squad">${players.map(j => `<div class="pl ${user.jugador === j.id ? 'me' : ''}">
+      ${!full() ? '' : `<div class="section-title">Plantilla</div>` + (players.length ? `<div class="squad">${players.map(j => `<div class="pl ${user.jugador === j.id ? 'me' : ''}">
         ${avatar(j, 64)}
         <div class="nm">${esc(j.nombre)}</div>
         <div class="tiny muted">${j.dorsal ? '#' + esc(j.dorsal) : '&nbsp;'}${goals[j.id] ? ` · ⚽ ${goals[j.id]}` : ''}</div>
         ${canEditPhoto(j) ? `<button class="link-btn" data-a="photo-edit" data-clave="jugador:${esc(j.id)}">${Store.img('jugador:' + j.id) ? 'Cambiar foto' : 'Subir foto'}</button>` : ''}
-      </div>`).join('')}</div>` : `<p class="muted small">Todavía no hay jugadores apuntados.</p>`}
+      </div>`).join('')}</div>` : `<p class="muted small">Todavía no hay jugadores apuntados.</p>`)}
       <div class="section-title">Partidos</div>
       ${matches.map(matchCard).join('')}`;
   }
@@ -822,6 +861,7 @@
       ${grid(home, nl)}${grid(away, nv)}`;
   }
   function rerenderScorers() {
+    if (!full()) return;
     const m = S().partidos.find(p => p.id === modalMatch);
     const { home, away } = L.teamsOf(S(), m);
     const clamp = v => Math.max(0, Math.min(30, Number(v) || 0));
@@ -848,7 +888,7 @@
       </div>
       ${isKO(m) ? `<div class="tiny muted" style="margin-top:12px">Penaltis (solo si acaba en empate)</div>
       <div class="score-edit"><div><input type="number" inputmode="numeric" min="0" max="99" id="adm-pl" value="${val(m.pen_local)}"></div><span class="dash">-</span><div><input type="number" inputmode="numeric" min="0" max="99" id="adm-pv" value="${val(m.pen_visitante)}"></div></div>` : ''}
-      <div id="adm-scorers">${scorerGrids(home, away, nl, nv)}</div>
+      <div id="adm-scorers">${full() ? scorerGrids(home, away, nl, nv) : ''}</div>
       <div class="row" style="margin-top:14px">
         <button class="btn primary" data-a="adm-save-result" data-id="${esc(m.id)}">Guardar resultado</button>
         ${m.jugado ? `<button class="btn danger" data-a="adm-clear-result" data-id="${esc(m.id)}">Borrar resultado</button>` : ''}
@@ -895,9 +935,9 @@
     sheet.innerHTML = `<div class="grab"></div>
       <div class="sheet-head"><span class="muted small">${esc(m.hora)} · ${esc(L.matchLabel(m))}</span><button class="icon-btn" data-a="close-modal" aria-label="Cerrar">✕</button></div>
       <div class="scoreboard">${side(home, m.local)}${sc}${side(away, m.visitante)}</div>
-      ${pens}${goalsHtml}
+      ${pens}${full() ? `${goalsHtml}
       <div class="section-title">Tu porra</div>${porra}
-      ${home && away ? `<div class="section-title">Lo que dice la peña</div>${crowdHtml(m)}` : ''}
+      ${home && away ? `<div class="section-title">Lo que dice la peña</div>${crowdHtml(m)}` : ''}` : ''}
       ${isAdmin() && home && away ? adminResult(m, home, away) : ''}
       ${isAdmin() && (!home || !away) ? `<p class="tiny muted" style="margin-top:14px">Podrás apuntar el resultado cuando se sepa quién juega.</p>` : ''}`;
   }
@@ -918,7 +958,9 @@
     $('#fecha-top').textContent = fechaLarga(s.ajustes.fecha);
     const t = user.equipo && team(user.equipo);
     const meP = user.jugador && player(user.jugador);
-    $('#me-chip').innerHTML = user.listo ? `${meP && Store.img('jugador:' + meP.id) ? avatar(meP, 22) : (t ? teamMark(t, 18) : '')}${esc(user.nombre || (t ? t.nombre : ''))}` : '';
+    $('#me-chip').innerHTML = !user.listo ? '' : !full()
+      ? (t ? `${teamMark(t, 18)}${esc(t.nombre)}` : '⚙️ Ajustes')
+      : user.listo ? `${meP && Store.img('jugador:' + meP.id) ? avatar(meP, 22) : (t ? teamMark(t, 18) : '')}${esc(user.nombre || (t ? t.nombre : ''))}` : '';
 
     let banner = '';
     if (Store.mode === 'demo') banner = `<div class="banner">Modo prueba: los datos se guardan solo en este navegador.</div>`;
@@ -932,7 +974,11 @@
       a.classList.toggle('on', a.dataset.tab === cur);
       a.querySelector('.pill') && a.querySelector('.pill').remove();
     });
-    const pend = user.nombre ? s.partidos.filter(m => L.porraOpen(s, m) && !myPred(m.id)).length : 0;
+    const simple = !full();
+    $$('#tabbar a').forEach(a => { a.style.display = simple && !['partidos', 'tablas'].includes(a.dataset.tab) ? 'none' : ''; });
+    $('#tabbar a[data-tab=tablas] span').textContent = simple ? 'Clasificación' : 'Tablas';
+    $('#tabbar').classList.toggle('two', simple);
+    const pend = !simple && user.nombre ? s.partidos.filter(m => L.porraOpen(s, m) && !myPred(m.id)).length : 0;
     if (pend) $('#tabbar a[data-tab=porra]').insertAdjacentHTML('beforeend', `<span class="pill">${pend}</span>`);
 
     ({ inicio: renderInicio, partidos: renderPartidos, tablas: renderTablas, porra: renderPorra, mas: renderMas })[cur]();
@@ -967,11 +1013,12 @@
       $$('.team-grid button').forEach(b => b.classList.toggle('on', b.dataset.v === onbTeam));
     },
     'onb-go': () => {
-      const nombre = $('#onb-name').value.trim();
-      if (!nombre) { toast('Pon tu nombre o un mote', true); $('#onb-name').focus(); return; }
-      Object.assign(user, { nombre, equipo: onbTeam, listo: true });
+      const inp = $('#onb-name');
+      const nombre = inp ? inp.value.trim() : user.nombre;
+      if (inp && !nombre) { toast('Pon tu nombre o un mote', true); inp.focus(); return; }
+      Object.assign(user, { nombre: nombre || '', equipo: onbTeam, listo: true });
       saveUser();
-      location.hash = '#inicio';
+      location.hash = full() ? '#inicio' : '#partidos';
       render(true);
     },
     'pick-w': el => {
@@ -986,6 +1033,18 @@
       if (!user.nombre) { toast('Pon tu nombre en Más › Mi perfil', true); return; }
       if (!d || !d.ganador) { toast('Elige quién gana', true); return; }
       run(() => Store.action('porra', { dispositivo: user.dispositivo, nombre: user.nombre, partido: id, ganador: d.ganador, goleador: d.goleador }), 'Porra guardada');
+    },
+    'save-team': () => {
+      user.equipo = $('#pf-team').value;
+      saveUser(); toast('Cuadrilla guardada'); render(true);
+    },
+    'adm-modo': el => {
+      const v = el.dataset.v;
+      if (v === S().ajustes.modo) return;
+      if (!confirm(v === 'sencillo'
+        ? '¿Pasar a la app sencilla? Desaparecen la porra, los jugadores, las fotos, los goleadores y el MVP (no se borra nada, solo se esconde).'
+        : '¿Pasar a la app completa? Vuelven la porra, los jugadores, las fotos, los goleadores y el MVP.')) return;
+      run(() => Store.action('ajuste', { clave: 'modo', valor: v }, adminPin()), v === 'sencillo' ? 'App sencilla activada' : 'App completa activada');
     },
     'save-profile': () => {
       const nombre = $('#pf-name').value.trim();
@@ -1056,9 +1115,9 @@
         pl = $('#adm-pl').value.trim(); pv = $('#adm-pv').value.trim();
         if (pl === '' || pv === '' || Number(pl) === Number(pv)) { toast('Empate en eliminatoria: pon el resultado de los penaltis', true); return; }
       }
-      if (sumGoals(home) > Number(gl) || sumGoals(away) > Number(gv)) { toast('Hay más goleadores que goles en el marcador: quita alguno con "−"', true); return; }
+      if (full() && (sumGoals(home) > Number(gl) || sumGoals(away) > Number(gv))) { toast('Hay más goleadores que goles en el marcador: quita alguno con "−"', true); return; }
       const goles = [];
-      [home, away].forEach(eq => Object.entries(admGoals.counts[eq] || {}).forEach(([j, n]) => {
+      if (full()) [home, away].forEach(eq => Object.entries(admGoals.counts[eq] || {}).forEach(([j, n]) => {
         for (let i = 0; i < n; i++) goles.push({ equipo: eq, jugador: j });
       }));
       run(() => Store.action('resultado', { partido: m.id, gol_local: gl, gol_visitante: gv, pen_local: pl, pen_visitante: pv, goles }, adminPin()), 'Resultado guardado');

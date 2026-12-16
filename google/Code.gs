@@ -282,7 +282,8 @@ function ejecutar_(accion, d, pin) {
     }
     case 'ajuste': {
       esAdmin_(pin);
-      if (['fecha', 'votacion', 'orden_A', 'orden_B'].indexOf(d.clave) < 0) throw new Error('Ajuste no válido');
+      if (['fecha', 'votacion', 'orden_A', 'orden_B', 'modo'].indexOf(d.clave) < 0) throw new Error('Ajuste no válido');
+      if (d.clave === 'modo' && ['completo', 'sencillo'].indexOf(d.valor) < 0) throw new Error('Modo no válido');
       const t = tabla_('Ajustes');
       const a = t.filas.find(x => x.clave === d.clave);
       if (a) actualizar_(t, a, { valor: texto_(d.valor, 40) }); else anadir_(t, { clave: d.clave, valor: texto_(d.valor, 40) });

@@ -140,7 +140,7 @@ const DemoServer = (() => {
       }
       case 'ajuste': {
         admin();
-        const permitidos = ['fecha', 'votacion', 'orden_A', 'orden_B'];
+        const permitidos = ['fecha', 'votacion', 'orden_A', 'orden_B', 'modo'];
         if (!permitidos.includes(d.clave)) throw new Error('Ajuste no válido');
         setAj(d.clave, txt(d.valor, 40));
         break;
