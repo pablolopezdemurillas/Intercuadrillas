@@ -232,6 +232,18 @@
     </div>`;
   }
 
+  // Patrocinador del torneo.
+  const prizeMvp = () => CONFIG.PATROCINADOR ? ` 🍹 El MVP se lleva premio de <b>${esc(CONFIG.PATROCINADOR)}</b>.` : '';
+  function sponsorCard() {
+    if (!CONFIG.PATROCINADOR) return '';
+    const p = esc(CONFIG.PATROCINADOR);
+    return `<div class="card sponsor">
+      <div class="tiny sp-lbl">Patrocinador oficial</div>
+      <div class="sp-name">🍹 ${p}</div>
+      <p class="small" style="margin:6px 0 0">La inscripción del torneo es gracias a <b>${p}</b> y, de comisión, <b>cada jugador se lleva un cubata</b>. El <b>MVP</b> y el <b>mejor pronosticador</b> de la porra se llevan premio. ¡Pasad a darles las gracias!</p>
+    </div>`;
+  }
+
   function renderOnboarding() {
     const s = S();
     $('#tabbar').classList.add('hidden');
@@ -257,7 +269,7 @@
     const start = L.kickoffOf(s.ajustes.fecha, '00:00').getTime();
     const dias = Math.ceil((start - now) / 86400000);
     if (dias > 0) {
-      h += `<div class="card hero"><div class="muted small">Faltan</div><div class="big">${dias} ${dias === 1 ? 'día' : 'días'}</div><div class="muted small">${esc(fechaLarga(s.ajustes.fecha))} · primer partido a las ${esc(s.partidos[0] ? s.partidos[0].hora : '')}</div></div>`;
+      h += `<div class="card hero"><div class="muted small">Faltan</div><div class="big">${dias} ${dias === 1 ? 'día' : 'días'}</div><div class="muted small">${esc(fechaLarga(s.ajustes.fecha))} · primer partido a las ${esc(s.partidos[0] ? s.partidos[0].hora : '')}</div>${CONFIG.LUGAR ? `<div class="muted small">📍 ${esc(CONFIG.LUGAR)}</div>` : ''}</div>`;
     }
 
     const nextAll = s.partidos.find(m => !m.jugado);
@@ -301,6 +313,7 @@
     const last = s.partidos.filter(m => m.jugado).slice(-3).reverse();
     if (last.length) h += `<div class="section-title">Últimos resultados</div>${last.map(matchCard).join('')}`;
 
+    h += sponsorCard();
     h += `<p class="tiny muted center" style="margin-top:18px">${Store.lastUpdate ? 'Actualizado a las ' + hhmm(Store.lastUpdate) : ''} · <a href="#" data-a="refresh">Actualizar</a> · versión ${esc(CONFIG.VERSION || '')}</p>`;
     view.innerHTML = h;
   }
@@ -446,7 +459,7 @@
       </div>`;
     };
 
-    let h = `<div class="card rules">Por cada partido: <b>${CONFIG.PUNTOS_GANADOR} ${CONFIG.PUNTOS_GANADOR === 1 ? 'punto' : 'pts'}</b> si aciertas quién gana (o el empate en la fase de grupos) y <b>${CONFIG.PUNTOS_GOLEADOR} pts</b> si aciertas el máximo goleador del partido. Puedes cambiar tu porra todas las veces que quieras hasta la hora del partido.</div>`;
+    let h = `<div class="card rules">Por cada partido: <b>${CONFIG.PUNTOS_GANADOR} ${CONFIG.PUNTOS_GANADOR === 1 ? 'punto' : 'pts'}</b> si aciertas quién gana (o el empate en la fase de grupos) y <b>${CONFIG.PUNTOS_GOLEADOR} pts</b> si aciertas el máximo goleador del partido. Puedes cambiar tu porra todas las veces que quieras hasta la hora del partido.${CONFIG.PATROCINADOR ? `<div style="margin-top:8px">🍹 El <b>mejor pronosticador</b> se lleva premio de <b>${esc(CONFIG.PATROCINADOR)}</b>.</div>` : ''}</div>`;
     if (me) h += `<button class="card my-rank" data-a="scroll-rank"><span>Vas <b>${me.pos}.º</b> de ${rk.length} · ver clasificación</span><span class="spacer"></span><b style="color:var(--gold)">${me.pts} pts</b></button>`;
 
     h += `<div class="section-title">Partidos</div>${s.partidos.map(block).join('')}`;
@@ -467,12 +480,12 @@
     const res = L.mvp(s);
     const resHtml = res.length ? `<ul class="rank-list">${res.slice(0, 5).map((r, i) => `<li><span class="n ${i < 3 ? 'medal-' + (i + 1) : ''}">${i + 1}</span>${avatar(r.jugador, 40)}<span class="who">${esc(r.jugador.nombre)}<div class="sub">${team(r.jugador.equipo) ? esc(team(r.jugador.equipo).nombre) : ''}</div></span><span class="val">${r.votos}</span></li>`).join('')}</ul>` : `<p class="muted small">Sin votos todavía.</p>`;
     if (st === 'resultados') return `<div class="card"><b>🏆 MVP del torneo</b>${resHtml}</div>`;
-    if (st !== 'abierta') return `<div class="card"><b>MVP del torneo</b><p class="small muted" style="margin:6px 0 0">La votación se abrirá al terminar la Finalissima.</p>${isAdmin() ? `<hr class="sep"><div class="tiny muted">Solo lo ve la organización:</div>${resHtml}` : ''}</div>`;
+    if (st !== 'abierta') return `<div class="card"><b>MVP del torneo</b><p class="small muted" style="margin:6px 0 0">La votación se abrirá al terminar la Finalissima.${prizeMvp()}</p>${isAdmin() ? `<hr class="sep"><div class="tiny muted">Solo lo ve la organización:</div>${resHtml}` : ''}</div>`;
     const mine = s.votos.find(v => v.dispositivo === user.dispositivo);
     if (!voteDraft && mine) voteDraft = mine.jugador;
     const picker = facePicker('pick-mvp', 'mvp', s.equipos.map(t => ({ team: t, players: s.jugadores.filter(j => j.equipo === t.id) })), voteDraft);
     return `<div class="card"><b>Vota al MVP del torneo</b>
-      <p class="small muted">Toca la cara de tu elegido. Un voto por móvil; puedes cambiarlo mientras esté abierta.</p>
+      <p class="small muted">Toca la cara de tu elegido. Un voto por móvil; puedes cambiarlo mientras esté abierta.${prizeMvp()}</p>
       ${mine ? `<p class="small">Tu voto ahora: <b>${esc(playerName(mine.jugador))}</b></p>` : ''}
       ${picker}
       <button class="btn primary block" style="margin-top:10px" data-a="vote">${mine ? 'Cambiar mi voto' : 'Votar'}</button>
@@ -575,7 +588,9 @@
           ? 'En iPhone: abre este enlace en <b>Safari</b>, toca el botón <b>Compartir</b> (el cuadrado con la flecha) y elige <b>"Añadir a pantalla de inicio"</b>.'
           : 'En Android: en Chrome, toca el menú <b>⋮</b> y elige <b>"Instalar aplicación"</b> o <b>"Añadir a pantalla de inicio"</b>.<br><br>En iPhone: Safari › Compartir › "Añadir a pantalla de inicio".'}
       </div>
-      ${adminHtml()}`;
+      ${adminHtml()}
+      ${sponsorCard()}
+      <p class="tiny muted center" style="margin-top:14px">${CONFIG.ORGANIZA ? 'Organiza: ' + esc(CONFIG.ORGANIZA) : ''}${CONFIG.PATROCINADOR ? ' · Patrocina: ' + esc(CONFIG.PATROCINADOR) : ''} · versión ${esc(CONFIG.VERSION || '')}</p>`;
   }
 
   // ---------- Hoja del partido ----------

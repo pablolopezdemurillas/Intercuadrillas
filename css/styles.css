@@ -365,3 +365,8 @@ label.card.upl { display: block; }
 .install-card { border-color: #2f6d4c; background: linear-gradient(160deg, #12301f, var(--card) 75%); }
 .install-card .steps { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.6; }
 .install-card .ico { display: inline-block; transform: rotate(-90deg); }
+
+/* ---------- Patrocinador ---------- */
+.card.sponsor { border-color: #6b5418; background: linear-gradient(160deg, #2a220d, var(--card) 70%); text-align: center; }
+.sponsor .sp-lbl { color: var(--gold); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
+.sponsor .sp-name { font-size: 22px; font-weight: 800; margin-top: 2px; }

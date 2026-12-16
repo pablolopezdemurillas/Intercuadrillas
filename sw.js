@@ -1,6 +1,6 @@
 // Service worker: permite instalar la app y abrirla aunque falle la conexión.
 // Estrategia "red primero": siempre intenta bajar la última versión y, si no hay red, usa la copia guardada.
-const CACHE = 'intercuadrillas-v6';
+const CACHE = 'intercuadrillas-v7';
 const FILES = [
   './',
   'index.html',
@@ -11,7 +11,7 @@ const FILES = [
   'js/store.js',
   'js/app.js',
   'manifest.webmanifest',
-  'icons/icon.svg',
+  'icons/icon-96.png',
   'icons/icon-180.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
