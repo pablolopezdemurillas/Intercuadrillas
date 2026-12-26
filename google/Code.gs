@@ -391,15 +391,15 @@ function preparar() {
   llenar('Jugadores', jugadores);
   const P = (id, fase, grupo, hora, local, visitante, nombre) => ({ id: id, fase: fase, grupo: grupo, hora: hora, local: local, visitante: visitante, nombre: nombre || '' });
   llenar('Partidos', [
-    P('G1', 'grupo', 'A', '10:00', 'A1', 'A2'),
-    P('G2', 'grupo', 'B', '10:40', 'B1', 'B2'),
-    P('G3', 'grupo', 'A', '11:20', 'A1', 'A3'),
-    P('G4', 'grupo', 'B', '12:00', 'B1', 'B3'),
-    P('G5', 'grupo', 'A', '12:40', 'A2', 'A3'),
-    P('G6', 'grupo', 'B', '13:20', 'B2', 'B3'),
-    P('SF1', 'semifinal', '', '18:00', '1A', '2B', 'Semifinal 1'),
-    P('SF2', 'semifinal', '', '18:40', '2A', '1B', 'Semifinal 2'),
-    P('HON', 'honra', '', '19:20', '3A', '3B', 'El partido de la honra'),
-    P('FIN', 'final', '', '20:00', 'Ganador SF1', 'Ganador SF2', 'Finalissima'),
+    P('G1', 'grupo', 'A', '09:00', 'A1', 'A2'),
+    P('G2', 'grupo', 'B', '09:50', 'B1', 'B2'),
+    P('G3', 'grupo', 'A', '10:40', 'A1', 'A3'),
+    P('G4', 'grupo', 'B', '11:30', 'B1', 'B3'),
+    P('G5', 'grupo', 'A', '12:20', 'A2', 'A3'),
+    P('G6', 'grupo', 'B', '13:10', 'B2', 'B3'),
+    P('SF1', 'semifinal', '', '16:00', '1A', '2B', 'Semifinal 1'),
+    P('SF2', 'semifinal', '', '17:05', '2A', '1B', 'Semifinal 2'),
+    P('HON', 'honra', '', '18:10', '3A', '3B', 'El partido de la honra'),
+    P('FIN', 'final', '', '19:15', 'Ganador SF1', 'Ganador SF2', 'Finalissima'),
   ]);
 }
