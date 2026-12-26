@@ -187,6 +187,15 @@ const Logic = (() => {
     return null;
   }
 
+  // En juego: ha llegado su hora, no tiene resultado y todavía no ha empezado el siguiente partido.
+  // Tope de 90 min, para que el último no se quede "en juego" si nadie apunta el resultado.
+  function enJuego(s, m, now = Date.now()) {
+    const { home, away } = teamsOf(s, m);
+    const t = kickoff(s, m).getTime();
+    if (!home || !away || m.jugado || now < t || now >= t + 90 * 60000) return false;
+    return !s.partidos.some(o => { const k = kickoff(s, o).getTime(); return k > t && k <= now; });
+  }
+
   // ---------- Porra ----------
   function porraOpen(s, m, now = Date.now()) {
     const { home, away } = teamsOf(s, m);
@@ -259,7 +268,7 @@ const Logic = (() => {
   }
 
   return {
-    normalize, parseFecha, kickoffOf, kickoff, matchLabel, groupTable, groups, resolveSlot, slotLabel,
+    normalize, parseFecha, kickoffOf, kickoff, enJuego, matchLabel, groupTable, groups, resolveSlot, slotLabel,
     teamsOf, winnerOf, porraOpen, matchTopScorers, porraPoints, ranking, crowd, pichichi, mvp,
   };
 })();

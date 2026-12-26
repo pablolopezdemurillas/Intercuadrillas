@@ -9,7 +9,7 @@ node servidor-local.js
 Abre http://localhost:8080. Sin configurar nada, la app funciona en **modo prueba**: los datos se guardan solo en ese navegador.
 
 - PIN de la organización en modo prueba: `1234` (en `js/config.js`).
-- En **Más › Organización › Herramientas de prueba** puedes simular partidos para ver cómo se rellenan la clasificación, el cuadro, los goleadores y la porra.
+- En **Más › Organización › Herramientas de prueba** puedes simular partidos para ver cómo se rellenan la clasificación, el cuadro, los goleadores y la porra, o poner el siguiente partido "en juego". También se puede probar en la web publicada, sin tocar los datos reales, añadiendo `?demo` al final del enlace.
 
 ## 2. Conectarla a la Hoja de Google (datos compartidos y en tiempo real)
 

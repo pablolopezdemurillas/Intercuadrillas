@@ -154,6 +154,24 @@ const DemoServer = (() => {
         Object.assign(db, fresh);
         break;
       }
+      case 'demoEnJuego': {
+        // Mueve la fecha a hoy y las horas para que el siguiente partido haya empezado hace 5 minutos.
+        admin();
+        const s = Logic.normalize(db);
+        const i = s.partidos.findIndex(p => !p.jugado && Logic.teamsOf(s, p).home && Logic.teamsOf(s, p).away);
+        if (i < 0) throw new Error('No quedan partidos por jugar');
+        const n = new Date(), dos = x => String(x).padStart(2, '0');
+        const base = Math.max(0, n.getHours() * 60 + n.getMinutes() - 5);
+        const antes = i ? Math.min(50, Math.floor(base / i)) : 0;
+        const quedan = s.partidos.length - 1 - i;
+        const despues = quedan ? Math.min(50, Math.floor((1439 - base) / quedan)) : 0;
+        s.partidos.forEach((p, k) => {
+          const t = base + (k - i) * (k < i ? antes : despues);
+          partido(p.id).hora = dos(Math.floor(t / 60)) + ':' + dos(t % 60);
+        });
+        setAj('fecha', n.getFullYear() + '-' + dos(n.getMonth() + 1) + '-' + dos(n.getDate()));
+        break;
+      }
       case 'demoSimular': {
         admin();
         const cuantos = d.liguilla ? 99 : 1;

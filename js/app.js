@@ -10,7 +10,8 @@
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
   // ---------- Usuario de este móvil ----------
-  const USER_KEY = 'tin_user', PIN_KEY = 'tin_pin';
+  const DEMO = Store.mode === 'demo' ? '_demo' : ''; // el modo prueba no toca el perfil ni el PIN de verdad
+  const USER_KEY = 'tin_user' + DEMO, PIN_KEY = 'tin_pin' + DEMO;
   const newId = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   let user = null;
   try { user = JSON.parse(localStorage.getItem(USER_KEY) || 'null'); } catch (e) { user = null; }
@@ -307,16 +308,20 @@
   }
 
   // ---------- Componentes ----------
+  const BALON = '<svg class="balon-vivo" role="img" aria-label="En juego"><use href="#balon"/></svg>';
+  const EN_JUEGO = '<span class="badge live">● En juego</span>';
+
   function matchCard(m) {
     const s = S();
+    const live = L.enJuego(s, m);
     const { home, away } = L.teamsOf(s, m);
     const mine = user.equipo && (home === user.equipo || away === user.equipo);
     const special = m.fase === 'honra' || m.fase === 'final';
-    let center = `<span class="score vs">vs</span>`;
+    let center = live ? BALON : `<span class="score vs">vs</span>`;
     if (m.jugado) center = `<span class="score">${m.gol_local} - ${m.gol_visitante}</span>`;
     const pens = (m.jugado && isKO(m) && m.pen_local !== null && m.pen_visitante !== null && m.gol_local === m.gol_visitante)
       ? `<div class="pens">Penaltis ${m.pen_local} - ${m.pen_visitante}</div>` : '';
-    let badge = '';
+    let badge = live ? EN_JUEGO : '';
     const p = myPred(m.id);
     if (full() && m.jugado && p) {
       const pp = L.porraPoints(s, p);
@@ -324,7 +329,7 @@
     } else if (full() && L.porraOpen(s, m)) {
       badge = p ? `<span class="badge ok">✓ Porra hecha</span>` : `<span class="badge go">¡Haz tu porra!</span>`;
     }
-    return `<button class="match ${mine ? 'mine' : ''}" data-a="open-match" data-id="${esc(m.id)}">
+    return `<button class="match ${mine ? 'mine' : ''} ${live ? 'live' : ''}" data-a="open-match" data-id="${esc(m.id)}">
       <div class="match-meta"><span>${esc(m.hora)}</span><span class="lbl ${special ? 'special' : ''}">${esc(L.matchLabel(m))}</span></div>
       <div class="match-row">${teamTag(home, m.local)}${center}${teamTag(away, m.visitante, 'right')}</div>
       ${pens}
@@ -555,7 +560,7 @@
         <span class="g">${m.jugado ? g + (pens ? `<small> (${p})</small>` : '') : ''}</span>
       </div>`;
     return `<button class="br-card ${cls} ${mine ? 'mine' : ''}" data-a="open-match" data-id="${esc(m.id)}">
-      <div class="br-head"><span>${esc(L.matchLabel(m))}</span><span>${esc(m.hora)}</span></div>
+      <div class="br-head"><span>${esc(L.matchLabel(m))}</span><span class="br-hora">${L.enJuego(s, m) ? BALON : ''}${esc(m.hora)}</span></div>
       ${row(home, m.local, m.gol_local, m.pen_local)}
       ${row(away, m.visitante, m.gol_visitante, m.pen_visitante)}
     </button>`;
@@ -637,13 +642,13 @@
         badge = `<span class="badge">Por decidir</span>`;
         body = `<p class="small muted" style="margin:10px 0 0">Se abre cuando se sepa quién juega.</p>`;
       } else if (now >= L.kickoff(s, m).getTime()) {
-        badge = `<span class="badge live">● En juego</span>`;
+        badge = L.enJuego(s, m) ? EN_JUEGO : `<span class="badge">Falta el resultado</span>`;
         body = pickSummary(m, p, null);
       } else {
         badge = p ? `<span class="badge ok">✓ Hecha</span>` : `<span class="badge go">Pendiente</span>`;
         body = user.nombre ? porraForm(m) : `<p class="small muted">Pon tu nombre en <a href="#mas">Más › Mi perfil</a> para jugar.</p>`;
       }
-      const center = m.jugado ? `<span class="score">${m.gol_local} - ${m.gol_visitante}</span>` : `<span class="score vs">vs</span>`;
+      const center = m.jugado ? `<span class="score">${m.gol_local} - ${m.gol_visitante}</span>` : L.enJuego(s, m) ? BALON : `<span class="score vs">vs</span>`;
       return `<div class="card porra-card ${m.jugado ? 'done' : ''}" id="porra-${esc(m.id)}">
         <div class="match-meta"><span>${esc(m.hora)} · ${esc(L.matchLabel(m))}</span>${badge}</div>
         <div class="match-row">${teamTag(home, m.local)}${center}${teamTag(away, m.visitante, 'right')}</div>
@@ -750,6 +755,7 @@
         <button class="btn block danger" data-a="adm-limpiar">Borrar resultados, porras y votos</button></div></details>
       ${Store.mode === 'demo' ? `<details class="adm" open><summary>Herramientas de prueba</summary><div class="in stack">
         <p class="small muted" style="margin:0">Solo existen en modo prueba, para ver cómo se comporta la app.</p>
+        <button class="btn block primary" data-a="demo-live">Poner el siguiente partido en juego</button>
         <button class="btn block" data-a="demo-sim">Simular el siguiente partido</button>
         <button class="btn block" data-a="demo-sim-groups">Simular toda la fase de grupos</button>
         <button class="btn block danger" data-a="demo-reset">Reiniciar datos de prueba</button></div></details>` : ''}`;
@@ -911,7 +917,7 @@
       const t = id && team(id);
       return t ? `<div class="side clickable" data-a="open-team" data-id="${esc(t.id)}">${teamMark(t, 48)}${esc(t.nombre)}</div>` : `<div class="side ph">${esc(L.slotLabel(s, code))}</div>`;
     };
-    const sc = m.jugado ? `<div class="sc">${m.gol_local} - ${m.gol_visitante}</div>` : `<div class="sc vs">${esc(m.hora)}</div>`;
+    const sc = m.jugado ? `<div class="sc">${m.gol_local} - ${m.gol_visitante}</div>` : L.enJuego(s, m) ? `<div class="sc vs">${BALON}En juego</div>` : `<div class="sc vs">${esc(m.hora)}</div>`;
     const pens = m.jugado && isKO(m) && m.pen_local !== null && m.gol_local === m.gol_visitante ? `<p class="center muted small" style="margin:0">Penaltis ${m.pen_local} - ${m.pen_visitante}</p>` : '';
 
     let goalsHtml = '';
@@ -1154,6 +1160,7 @@
     },
     'adm-order-clear': el => run(() => Store.action('ajuste', { clave: 'orden_' + el.dataset.g, valor: '' }, adminPin()), 'Orden automático'),
     'adm-vote': el => run(() => Store.action('ajuste', { clave: 'votacion', valor: el.dataset.v }, adminPin()), 'Votación actualizada'),
+    'demo-live': () => run(() => Store.action('demoEnJuego', {}, adminPin()), '¡Rueda el balón! Míralo en Partidos'),
     'demo-sim': () => run(() => Store.action('demoSimular', {}, adminPin()), 'Partido simulado'),
     'demo-sim-groups': () => run(() => Store.action('demoSimular', { liguilla: true }, adminPin()), 'Fase de grupos simulada'),
     'demo-reset': () => {

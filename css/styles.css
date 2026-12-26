@@ -302,6 +302,13 @@ button.card { display: block; width: 100%; text-align: left; cursor: pointer; fo
 .guardando .balon { bottom: 6px; }
 .busy .guardando { visibility: visible; }
 .busy .guardando .rodar { opacity: 1; transition: opacity .15s .3s; } /* el balón solo sale si tarda un poco */
+/* Partido en juego: el balón gira en el sitio del "vs". */
+.balon-vivo { display: block; width: 34px; height: 34px; margin: 0 11px; animation: girar 2s linear infinite; }
+.match.live { border-color: #8a332d; }
+.scoreboard .sc .balon-vivo { width: 54px; height: 54px; margin: 0 auto 6px; }
+.scoreboard .sc.vs { text-align: center; }
+.br-hora { display: flex; align-items: center; gap: 5px; }
+.br-hora .balon-vivo { width: 16px; height: 16px; margin: 0; }
 /* Con las animaciones reducidas en el móvil, el balón gira en el sitio en vez de cruzar la pantalla. */
 @keyframes girar { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .balon { animation: girar 2s linear infinite; left: calc(50% - 28px); } }
