@@ -4,7 +4,7 @@ window.CONFIG = {
   // Si se deja vacía, la app funciona en MODO PRUEBA: los datos se guardan solo en este móvil/navegador.
   API_URL: 'https://script.google.com/macros/s/AKfycbzrPSyoPkQm5rwTC3tC899h3sN7f-UmYvnINvrrwFW8rNNj7bp2sYDoG1ZKSNgC2SK27g/exec',
 
-  VERSION: '11', // súbelo junto con CACHE de sw.js en cada publicación
+  VERSION: '12', // súbelo junto con CACHE de sw.js en cada publicación
 
   // Datos del cartel.
   LUGAR: 'Pabellón Europa · Calahorra',
@@ -13,7 +13,7 @@ window.CONFIG = {
   COLABORAN: ['Ayuntamiento de Calahorra', 'Peña La Moza'],
 
   // Premio del equipo campeón.
-  PREMIOS: ['3 cubatas en Bar CUE (para gastar el mismo día)', 'Vale de 100 € para gastar en Carnicería Cayo Sáenz'],
+  PREMIOS: ['30 cubatas en Bar CUE (para gastar el mismo día)', 'Vale de 100 € para gastar en Carnicería Cayo Sáenz'],
 
   // PIN de la organización en modo prueba. Con la Hoja de Google, el PIN de verdad se pone en el script.
   DEMO_PIN: '1234',
