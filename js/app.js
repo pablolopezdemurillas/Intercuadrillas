@@ -83,6 +83,9 @@
     toast._t = setTimeout(() => { t.className = 'toast' + (err ? ' err' : ''); }, 2600);
   }
 
+  // Pantalla de carga con el balón (la que trae index.html).
+  const LOADING = view.innerHTML;
+
   async function run(fn, okMsg) {
     document.body.classList.add('busy');
     try {
@@ -409,10 +412,10 @@
   // Premio, patrocinadores y colaboradores del torneo.
   const patrocinan = CONFIG.PATROCINAN || [];
   const colaboran = CONFIG.COLABORAN || [];
-  const creditos = () => [CONFIG.ORGANIZA && 'Organiza: ' + CONFIG.ORGANIZA, patrocinan.length && 'Patrocinan: ' + patrocinan.join(', '), colaboran.length && 'Colaboran: ' + colaboran.join(', ')].filter(Boolean).map(esc).join(' · ');
+  const creditos = () => [CONFIG.ORGANIZA && 'Organiza: ' + CONFIG.ORGANIZA, patrocinan.length && 'Patrocinan: ' + patrocinan.map(x => x.nombre).join(', '), colaboran.length && 'Colaboran: ' + colaboran.map(x => x.nombre).join(', ')].filter(Boolean).map(esc).join(' · ');
   function sponsorCard() {
     const premios = CONFIG.PREMIOS || [];
-    const lista = (titulo, l) => l.length ? `<div class="tiny sp-lbl" style="margin-top:12px">${titulo}</div><p class="small" style="margin:4px 0 0">${l.map(esc).join('<br>')}</p>` : '';
+    const lista = (titulo, l) => l.length ? `<div class="tiny sp-lbl" style="margin-top:16px">${titulo}</div><div class="sp-logos">${l.map(x => `<figure><img class="sp-${esc(x.logo)}" src="icons/colab/${esc(x.logo)}.png" alt="">${esc(x.nombre)}</figure>`).join('')}</div>` : '';
     if (!premios.length && !patrocinan.length && !colaboran.length) return '';
     return `<div class="card sponsor">
       ${premios.length ? `<div class="tiny sp-lbl">Premio al equipo campeón</div><p style="margin:6px 0 0"><b>${premios.map(esc).join('<br>')}</b></p>` : ''}
@@ -950,7 +953,7 @@
     if (!s) {
       view.innerHTML = Store.error
         ? `<div class="loading">No se han podido cargar los datos.<br><br><button class="btn" data-a="refresh">Reintentar</button></div>`
-        : `<div class="loading">Cargando…</div>`;
+        : LOADING;
       return;
     }
     const ae = document.activeElement;

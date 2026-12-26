@@ -15,6 +15,14 @@
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="balon" viewBox="-50 -50 100 100">
+      <clipPath id="balon-borde"><circle r="47"/></clipPath>
+      <circle r="47" fill="#f6f3ee"/>
+      <g clip-path="url(#balon-borde)" stroke="#c9973a" stroke-width="2.5" stroke-linejoin="round"><path d="M0 -16L0 -33M14 -36.4L30.3 -24.5M15.2 -4.9L31.4 -10.2M38.9 2L32.7 21.2M9.4 12.9L19.4 26.7M10.1 37.7L-10.1 37.7M-9.4 12.9L-19.4 26.7M-32.7 21.2L-38.9 2M-15.2 -4.9L-31.4 -10.2M-30.3 -24.5L-14 -36.4" fill="none"/><path d="M0 -16L15.2 -4.9L9.4 12.9L-9.4 12.9L-15.2 -4.9ZM0 -33L14 -36.4L15.2 -49.7L-15.2 -49.7L-14 -36.4ZM31.4 -10.2L38.9 2L52 -0.9L42.6 -29.8L30.3 -24.5ZM19.4 26.7L10.1 37.7L16.9 49.2L41.5 31.3L32.7 21.2ZM-19.4 26.7L-32.7 21.2L-41.5 31.3L-16.9 49.2L-10.1 37.7ZM-31.4 -10.2L-30.3 -24.5L-42.6 -29.8L-52 -0.9L-38.9 2Z" fill="#b3182a"/></g>
+      <circle r="47" fill="none" stroke="#c9973a" stroke-width="3"/>
+    </symbol>
+  </svg>
   <header class="topbar">
     <img src="icons/icon-96.png" alt="" class="logo">
     <div class="titles">
@@ -24,7 +32,7 @@
     <a href="#mas" id="me-chip" class="me-chip"></a>
   </header>
   <div id="banner"></div>
-  <main id="view"><div class="loading">Cargando…</div></main>
+  <main id="view"><div class="loading"><div class="rodar"><svg class="balon"><use href="#balon"/></svg></div>Cargando…</div></main>
 
   <nav class="tabbar" id="tabbar">
     <a href="#inicio" data-tab="inicio">
@@ -52,6 +60,7 @@
   <div id="modal" class="modal hidden" aria-hidden="true">
     <div class="sheet" id="sheet"></div>
   </div>
+  <div class="guardando" aria-hidden="true"><div class="rodar"><svg class="balon"><use href="#balon"/></svg></div></div>
   <div id="toast" class="toast"></div>
 
   <script src="js/config.js"></script>

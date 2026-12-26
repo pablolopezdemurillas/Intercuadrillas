@@ -290,7 +290,21 @@ button.card { display: block; width: 100%; text-align: left; cursor: pointer; fo
 
 .onb { max-width: 480px; margin: 0 auto; padding-top: 10px; }
 .onb h2 { font-size: 26px; line-height: 1.15; margin-bottom: 8px; }
-.busy { opacity: .6; pointer-events: none; }
+.busy { pointer-events: none; }
+
+/* ---------- Balón rodando (cargando / guardando) ---------- */
+/* En 352 px el balón de 56 px da dos vueltas justas: así rueda sin patinar. */
+.rodar { position: relative; width: 296px; max-width: 100%; height: 66px; margin: 0 auto 14px; overflow: hidden; border-bottom: 2px solid var(--line); }
+.balon { position: absolute; left: 0; bottom: 0; width: 56px; height: 56px; animation: rodar 2s linear infinite; }
+@keyframes rodar { from { transform: translateX(-56px) rotate(0); } to { transform: translateX(296px) rotate(720deg); } }
+.guardando { position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; background: rgba(14, 20, 27, .5); visibility: hidden; pointer-events: none; }
+.guardando .rodar { opacity: 0; width: 200px; margin: 0; padding: 0; height: 70px; border: 1px solid #6b5418; border-radius: 14px; background: var(--card); }
+.guardando .balon { bottom: 6px; }
+.busy .guardando { visibility: visible; }
+.busy .guardando .rodar { opacity: 1; transition: opacity .15s .3s; } /* el balón solo sale si tarda un poco */
+/* Con las animaciones reducidas en el móvil, el balón gira en el sitio en vez de cruzar la pantalla. */
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .balon { animation: girar 2s linear infinite; left: calc(50% - 28px); } }
 
 label.upl { cursor: pointer; display: inline-block; }
 label.card.upl { display: block; }
@@ -369,7 +383,13 @@ label.card.upl { display: block; }
 /* ---------- Patrocinador ---------- */
 .card.sponsor { border-color: #6b5418; background: linear-gradient(160deg, #2a220d, var(--card) 70%); text-align: center; }
 .sponsor .sp-lbl { color: var(--gold); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
-.sponsor .sp-name { font-size: 22px; font-weight: 800; margin-top: 2px; }
+.sp-logos { display: flex; justify-content: space-evenly; gap: 12px; margin-top: 10px; }
+.sp-logos figure { margin: 0; flex: 1; font-size: 13px; line-height: 1.25; font-weight: 600; }
+.sp-logos img { display: block; height: 72px; margin: 0 auto 7px; }
+.sp-cayo { border-radius: 10px; }
+.sp-cue { border-radius: 50%; }
+.sp-ayto { background: #fff; border-radius: 10px; padding: 6px 9px; }
+.sp-moza { clip-path: ellipse(49.5% 49% at 50% 49.2%); }
 
 /* ---------- Editor de foto (cámara / galería) ---------- */
 .pe {
