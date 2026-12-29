@@ -397,7 +397,6 @@ label.card.upl { display: block; }
 .sp-cue { border-radius: 50%; }
 .sp-premio { margin: 8px 0 0; }
 .sp-premio b { display: block; }
-.sp-ayto { background: #fff; border-radius: 10px; padding: 6px 9px; }
 .sp-moza { clip-path: ellipse(49.5% 49% at 50% 49.2%); }
 
 /* ---------- Editor de foto (cámara / galería) ---------- */
