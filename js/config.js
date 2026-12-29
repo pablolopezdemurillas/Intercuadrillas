@@ -4,14 +4,14 @@ window.CONFIG = {
   // Si se deja vacía, la app funciona en MODO PRUEBA: los datos se guardan solo en este móvil/navegador.
   API_URL: 'https://script.google.com/macros/s/AKfycbzrPSyoPkQm5rwTC3tC899h3sN7f-UmYvnINvrrwFW8rNNj7bp2sYDoG1ZKSNgC2SK27g/exec',
 
-  VERSION: '17', // súbelo junto con CACHE de sw.js en cada publicación
+  VERSION: '18', // súbelo junto con CACHE de sw.js en cada publicación
 
   // Datos del cartel.
   LUGAR: 'Pabellón Europa · Calahorra',
   ORGANIZA: 'Rayo CZ',
   // Patrocinadores y colaboradores: el logo está en icons/colab/<logo>.png
   PATROCINAN: [{ nombre: 'Carnicería Cayo Sáenz', logo: 'cayo' }, { nombre: 'Bar CUE', logo: 'cue' }],
-  COLABORAN: [{ nombre: 'Excelentísimo Ayuntamiento de Calahorra', logo: 'ayto' }, { nombre: 'Peña La Moza', logo: 'moza' }],
+  COLABORAN: [{ nombre: 'Excmo. Ayuntamiento de Calahorra', logo: 'ayto' }, { nombre: 'Peña La Moza', logo: 'moza' }],
 
   PREMIOS: [
     { puesto: 'Campeón', premio: '30 cubatas en Bar CUE (para gastar el mismo día), vale de 100 € en Carnicería Cayo Sáenz y trofeo' },
