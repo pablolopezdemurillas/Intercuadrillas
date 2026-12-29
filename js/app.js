@@ -52,7 +52,8 @@
   }
   // Escudo del equipo (o su color si aún no tiene) y foto del jugador (o sus iniciales).
   function teamMark(t, size = 20) {
-    const src = Store.img('escudo:' + t.id);
+    const fijo = CONFIG.TORNEO && CONFIG.TORNEO.EQUIPOS.find(e => e.id === t.id && e.nombre === t.nombre && e.escudo);
+    const src = Store.img('escudo:' + t.id) || (fijo && `icons/equipos/${fijo.escudo}.png`);
     if (src) return `<img class="crest" src="${esc(src)}" style="width:${size}px;height:${size}px" alt="">`;
     const d = size > 20 ? Math.round(size * 0.6) : 10;
     return `<i class="dot" style="background:${esc(t.color)};width:${d}px;height:${d}px"></i>`;
@@ -93,9 +94,9 @@
     if (!T) return l;
     T.EQUIPOS.forEach(e => {
       const t = team(e.id);
-      if (t && t.nombre !== e.nombre) l.push(['equipo', { id: e.id, nombre: e.nombre, color: e.color }]);
+      if (s.sinGuardar.equipos.includes(e.id) || (t && t.nombre === 'Equipo ' + e.id)) l.push(['equipo', { id: e.id, nombre: e.nombre, color: e.color }]);
     });
-    s.partidos.forEach(m => { if (T.HORAS[m.id] && T.HORAS[m.id] !== m.hora) l.push(['hora', { partido: m.id, hora: T.HORAS[m.id] }]); });
+    s.sinGuardar.horas.forEach(id => l.push(['hora', { partido: id, hora: T.HORAS[id] }]));
     T.EQUIPOS.forEach(e => {
       if (e.escudo && team(e.id) && !s.imagenes.some(i => i.clave === 'escudo:' + e.id)) l.push(['imagen', { clave: 'escudo:' + e.id }, e.escudo]);
     });
@@ -105,7 +106,7 @@
     const l = porCargar();
     for (let i = 0; i < l.length; i++) {
       const [accion, datos, escudo] = l[i];
-      toast(`Cargando ${i + 1} de ${l.length}…`);
+      toast(`Guardando ${i + 1} de ${l.length}…`);
       if (escudo) {
         const r = await fetch(`icons/equipos/${escudo}.png`);
         if (!r.ok) throw new Error('No se ha podido leer el escudo');
@@ -763,9 +764,9 @@
 
     return `<div class="section-title">Organización <span class="tiny"><a href="#" data-a="admin-logout">Salir</a></span></div>
       <p class="small muted" style="margin-top:0">Para apuntar un resultado, toca el partido en la pestaña Partidos.</p>
-      ${porCargar().length ? `<div class="card stack"><b>Grupos y horario</b>
-        <p class="small muted" style="margin:0">Pone en la app los equipos de cada grupo, las horas y los escudos del cartel. No toca jugadores, porras ni resultados. Puede tardar un minuto: no cierres la app.</p>
-        <button class="btn block primary" data-a="adm-torneo">Cargar grupos, horario y escudos</button></div>` : ''}
+      ${porCargar().length ? `<div class="card stack"><b>Guardar grupos y horario</b>
+        <p class="small muted" style="margin:0">Todos ven ya los grupos y las horas del cartel, pero falta guardarlos en la Hoja de Google. Hazlo antes del torneo para que las porras se cierren a su hora. No toca jugadores, porras ni resultados. Puede tardar un minuto: no cierres la app.</p>
+        <button class="btn block primary" data-a="adm-torneo">Guardar en la Hoja</button></div>` : ''}
       <div class="card stack">
         <b>Modo de la app</b>
         <div class="seg"><button class="${full() ? 'on' : ''}" data-a="adm-modo" data-v="completo">Completa</button><button class="${full() ? '' : 'on'}" data-a="adm-modo" data-v="sencillo">Sencilla</button></div>
@@ -1192,7 +1193,7 @@
     },
     'adm-order-clear': el => run(() => Store.action('ajuste', { clave: 'orden_' + el.dataset.g, valor: '' }, adminPin()), 'Orden automático'),
     'adm-vote': el => run(() => Store.action('ajuste', { clave: 'votacion', valor: el.dataset.v }, adminPin()), 'Votación actualizada'),
-    'adm-torneo': () => run(cargarTorneo, 'Grupos y horario cargados'),
+    'adm-torneo': () => run(cargarTorneo, 'Grupos y horario guardados'),
     'demo-live': () => run(() => Store.action('demoEnJuego', {}, adminPin()), '¡Rueda el balón! Míralo en Partidos'),
     'demo-sim': () => run(() => Store.action('demoSimular', {}, adminPin()), 'Partido simulado'),
     'demo-sim-groups': () => run(() => Store.action('demoSimular', { liguilla: true }, adminPin()), 'Fase de grupos simulada'),

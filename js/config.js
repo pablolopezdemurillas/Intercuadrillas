@@ -4,7 +4,7 @@ window.CONFIG = {
   // Si se deja vacía, la app funciona en MODO PRUEBA: los datos se guardan solo en este móvil/navegador.
   API_URL: 'https://script.google.com/macros/s/AKfycbzrPSyoPkQm5rwTC3tC899h3sN7f-UmYvnINvrrwFW8rNNj7bp2sYDoG1ZKSNgC2SK27g/exec',
 
-  VERSION: '15', // súbelo junto con CACHE de sw.js en cada publicación
+  VERSION: '16', // súbelo junto con CACHE de sw.js en cada publicación
 
   // Datos del cartel.
   LUGAR: 'Pabellón Europa · Calahorra',
@@ -19,7 +19,8 @@ window.CONFIG = {
     { puesto: 'Ganador de El partido de la honra', premio: 'Trofeo' },
   ],
 
-  // Grupos y horario definitivos. La organización los pasa a la app con un botón (Más › Organización).
+  // Grupos y horario definitivos. La app los enseña mientras la Hoja siga con los de fábrica ("Equipo A2", 10:00…)
+  // y la organización los guarda en la Hoja con un botón (Más › Organización). Lo que se cambie a mano manda.
   // Rayo CZ ya estaba en A1 con sus jugadores y su escudo: por eso G3 y G5 tienen las horas cambiadas.
   TORNEO: {
     EQUIPOS: [
@@ -30,6 +31,7 @@ window.CONFIG = {
       { id: 'B2', nombre: 'InmoPiriz', color: '#ef5da8', escudo: 'piriz' },
       { id: 'B3', nombre: 'Aston Birra', color: '#f39a4e', escudo: 'aston' },
     ],
+    HORAS_VIEJAS: { G1: '10:00', G2: '10:40', G3: '11:20', G4: '12:00', G5: '12:40', G6: '13:20', SF1: '18:00', SF2: '18:40', HON: '19:20', FIN: '20:00' },
     HORAS: { G1: '09:00', G2: '09:50', G3: '12:20', G4: '11:30', G5: '10:40', G6: '13:10', SF1: '16:00', SF2: '17:05', HON: '18:10', FIN: '19:15' },
   },
 

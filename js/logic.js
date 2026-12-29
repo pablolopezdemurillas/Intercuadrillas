@@ -51,6 +51,29 @@ const Logic = (() => {
     return s;
   }
 
+  // Pone los grupos y el horario de CONFIG.TORNEO donde la Hoja sigue con los de fábrica.
+  // En s.sinGuardar queda lo que todavía falta por guardar en la Hoja.
+  function conTorneo(s, T) {
+    s.sinGuardar = { equipos: [], horas: [] };
+    if (!T) return s;
+    const horasViejas = s.partidos.filter(m => T.HORAS_VIEJAS[m.id] === m.hora).length > 1; // una suelta puede ser un cambio a mano
+    s.partidos.forEach(m => {
+      const h = T.HORAS[m.id];
+      if (!horasViejas || !h || h === m.hora || T.HORAS_VIEJAS[m.id] !== m.hora) return;
+      s.sinGuardar.horas.push(m.id);
+      m.hora = h;
+    });
+    T.EQUIPOS.forEach(e => {
+      const t = s.equipos.find(x => x.id === e.id);
+      if (!t || t.nombre !== 'Equipo ' + e.id) return;
+      s.sinGuardar.equipos.push(e.id);
+      t.nombre = e.nombre;
+      if (e.color) t.color = e.color;
+    });
+    s.partidos.sort((a, b) => a.hora.localeCompare(b.hora));
+    return s;
+  }
+
   // Acepta "2027-01-02" o "2/1/2027" y devuelve "2027-01-02".
   function parseFecha(f) {
     f = str(f);
@@ -268,7 +291,7 @@ const Logic = (() => {
   }
 
   return {
-    normalize, parseFecha, kickoffOf, kickoff, enJuego, matchLabel, groupTable, groups, resolveSlot, slotLabel,
+    normalize, conTorneo, parseFecha, kickoffOf, kickoff, enJuego, matchLabel, groupTable, groups, resolveSlot, slotLabel,
     teamsOf, winnerOf, porraOpen, matchTopScorers, porraPoints, ranking, crowd, pichichi, mvp,
   };
 })();

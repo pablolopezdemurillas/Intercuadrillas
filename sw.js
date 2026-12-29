@@ -1,6 +1,6 @@
 // Service worker: permite instalar la app y abrirla aunque falle la conexión.
 // Estrategia "red primero": siempre intenta bajar la última versión y, si no hay red, usa la copia guardada.
-const CACHE = 'intercuadrillas-v15';
+const CACHE = 'intercuadrillas-v16';
 const FILES = [
   './',
   'index.html',
@@ -19,6 +19,10 @@ const FILES = [
   'icons/colab/cue.png',
   'icons/colab/ayto.png',
   'icons/colab/moza.png',
+  'icons/equipos/dvrs.png',
+  'icons/equipos/chabola.png',
+  'icons/equipos/piriz.png',
+  'icons/equipos/aston.png',
 ];
 
 self.addEventListener('install', e => {

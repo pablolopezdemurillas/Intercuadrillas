@@ -272,11 +272,14 @@ const Store = (() => {
     return db;
   }
 
+  // El modo prueba va por libre: ahí las horas y los nombres se cambian para simular.
+  const leer = raw => Logic.conTorneo(Logic.normalize(raw), mode === 'remote' ? CONFIG.TORNEO : null);
+
   function setRaw(raw) {
     const json = JSON.stringify(raw);
     const changed = json !== lastJson;
     lastJson = json;
-    state = Logic.normalize(raw);
+    state = leer(raw);
     lastUpdate = new Date();
     error = null;
     if (mode === 'remote') {
@@ -309,7 +312,7 @@ const Store = (() => {
     if (mode === 'remote') {
       try {
         const c = JSON.parse(localStorage.getItem(LS_CACHE) || 'null');
-        if (c && c.raw) { state = Logic.normalize(c.raw); lastUpdate = new Date(c.t); }
+        if (c && c.raw) { state = leer(c.raw); lastUpdate = new Date(c.t); }
       } catch (e) { /* caché rota */ }
       useImgCache(loadImgCache());
     }
