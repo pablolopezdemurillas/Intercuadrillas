@@ -4,17 +4,34 @@ window.CONFIG = {
   // Si se deja vacía, la app funciona en MODO PRUEBA: los datos se guardan solo en este móvil/navegador.
   API_URL: 'https://script.google.com/macros/s/AKfycbzrPSyoPkQm5rwTC3tC899h3sN7f-UmYvnINvrrwFW8rNNj7bp2sYDoG1ZKSNgC2SK27g/exec',
 
-  VERSION: '14', // súbelo junto con CACHE de sw.js en cada publicación
+  VERSION: '15', // súbelo junto con CACHE de sw.js en cada publicación
 
   // Datos del cartel.
   LUGAR: 'Pabellón Europa · Calahorra',
   ORGANIZA: 'Rayo CZ',
   // Patrocinadores y colaboradores: el logo está en icons/colab/<logo>.png
   PATROCINAN: [{ nombre: 'Carnicería Cayo Sáenz', logo: 'cayo' }, { nombre: 'Bar CUE', logo: 'cue' }],
-  COLABORAN: [{ nombre: 'Ayuntamiento de Calahorra', logo: 'ayto' }, { nombre: 'Peña La Moza', logo: 'moza' }],
+  COLABORAN: [{ nombre: 'Excelentísimo Ayuntamiento de Calahorra', logo: 'ayto' }, { nombre: 'Peña La Moza', logo: 'moza' }],
 
-  // Premio del equipo campeón.
-  PREMIOS: ['30 cubatas en Bar CUE (para gastar el mismo día)', 'Vale de 100 € para gastar en Carnicería Cayo Sáenz'],
+  PREMIOS: [
+    { puesto: 'Campeón', premio: '30 cubatas en Bar CUE (para gastar el mismo día), vale de 100 € en Carnicería Cayo Sáenz y trofeo' },
+    { puesto: 'Subcampeón', premio: 'Vale de 60 € en Carnicería Cayo Sáenz y trofeo' },
+    { puesto: 'Ganador de El partido de la honra', premio: 'Trofeo' },
+  ],
+
+  // Grupos y horario definitivos. La organización los pasa a la app con un botón (Más › Organización).
+  // Rayo CZ ya estaba en A1 con sus jugadores y su escudo: por eso G3 y G5 tienen las horas cambiadas.
+  TORNEO: {
+    EQUIPOS: [
+      { id: 'A1', nombre: 'Rayo CZ' },
+      { id: 'A2', nombre: 'Ñoclock', color: '#4ea1f3' },
+      { id: 'A3', nombre: 'DVRS', color: '#2fbf71', escudo: 'dvrs' },
+      { id: 'B1', nombre: 'Chabola FC', color: '#b07cf0', escudo: 'chabola' },
+      { id: 'B2', nombre: 'InmoPiriz', color: '#ef5da8', escudo: 'piriz' },
+      { id: 'B3', nombre: 'Aston Birra', color: '#f39a4e', escudo: 'aston' },
+    ],
+    HORAS: { G1: '09:00', G2: '09:50', G3: '12:20', G4: '11:30', G5: '10:40', G6: '13:10', SF1: '16:00', SF2: '17:05', HON: '18:10', FIN: '19:15' },
+  },
 
   // PIN de la organización en modo prueba. Con la Hoja de Google, el PIN de verdad se pone en el script.
   DEMO_PIN: '1234',

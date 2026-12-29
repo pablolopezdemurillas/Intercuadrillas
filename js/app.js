@@ -87,6 +87,35 @@
   // Pantalla de carga con el balón (la que trae index.html).
   const LOADING = view.innerHTML;
 
+  // Lo que falta para que la app tenga los grupos y el horario de CONFIG.TORNEO.
+  function porCargar() {
+    const s = S(), T = CONFIG.TORNEO, l = [];
+    if (!T) return l;
+    T.EQUIPOS.forEach(e => {
+      const t = team(e.id);
+      if (t && t.nombre !== e.nombre) l.push(['equipo', { id: e.id, nombre: e.nombre, color: e.color }]);
+    });
+    s.partidos.forEach(m => { if (T.HORAS[m.id] && T.HORAS[m.id] !== m.hora) l.push(['hora', { partido: m.id, hora: T.HORAS[m.id] }]); });
+    T.EQUIPOS.forEach(e => {
+      if (e.escudo && team(e.id) && !s.imagenes.some(i => i.clave === 'escudo:' + e.id)) l.push(['imagen', { clave: 'escudo:' + e.id }, e.escudo]);
+    });
+    return l;
+  }
+  async function cargarTorneo() {
+    const l = porCargar();
+    for (let i = 0; i < l.length; i++) {
+      const [accion, datos, escudo] = l[i];
+      toast(`Cargando ${i + 1} de ${l.length}…`);
+      if (escudo) {
+        const r = await fetch(`icons/equipos/${escudo}.png`);
+        if (!r.ok) throw new Error('No se ha podido leer el escudo');
+        datos.datos = await prepareImage(await r.blob(), 'escudo');
+        datos.dispositivo = user.dispositivo;
+      }
+      await Store.action(accion, datos, adminPin());
+    }
+  }
+
   async function run(fn, okMsg) {
     document.body.classList.add('busy');
     try {
@@ -423,7 +452,7 @@
     const lista = (titulo, l) => l.length ? `<div class="tiny sp-lbl" style="margin-top:16px">${titulo}</div><div class="sp-logos">${l.map(x => `<figure><img class="sp-${esc(x.logo)}" src="icons/colab/${esc(x.logo)}.png" alt="">${esc(x.nombre)}</figure>`).join('')}</div>` : '';
     if (!premios.length && !patrocinan.length && !colaboran.length) return '';
     return `<div class="card sponsor">
-      ${premios.length ? `<div class="tiny sp-lbl">Premio al equipo campeón</div><p style="margin:6px 0 0"><b>${premios.map(esc).join('<br>')}</b></p>` : ''}
+      ${premios.length ? `<div class="tiny sp-lbl">Premios</div>${premios.map(p => `<p class="sp-premio"><b>${esc(p.puesto)}</b>${esc(p.premio)}</p>`).join('')}` : ''}
       ${lista('Patrocinan', patrocinan)}${lista('Colaboran', colaboran)}
     </div>`;
   }
@@ -734,6 +763,9 @@
 
     return `<div class="section-title">Organización <span class="tiny"><a href="#" data-a="admin-logout">Salir</a></span></div>
       <p class="small muted" style="margin-top:0">Para apuntar un resultado, toca el partido en la pestaña Partidos.</p>
+      ${porCargar().length ? `<div class="card stack"><b>Grupos y horario</b>
+        <p class="small muted" style="margin:0">Pone en la app los equipos de cada grupo, las horas y los escudos del cartel. No toca jugadores, porras ni resultados. Puede tardar un minuto: no cierres la app.</p>
+        <button class="btn block primary" data-a="adm-torneo">Cargar grupos, horario y escudos</button></div>` : ''}
       <div class="card stack">
         <b>Modo de la app</b>
         <div class="seg"><button class="${full() ? 'on' : ''}" data-a="adm-modo" data-v="completo">Completa</button><button class="${full() ? '' : 'on'}" data-a="adm-modo" data-v="sencillo">Sencilla</button></div>
@@ -1160,6 +1192,7 @@
     },
     'adm-order-clear': el => run(() => Store.action('ajuste', { clave: 'orden_' + el.dataset.g, valor: '' }, adminPin()), 'Orden automático'),
     'adm-vote': el => run(() => Store.action('ajuste', { clave: 'votacion', valor: el.dataset.v }, adminPin()), 'Votación actualizada'),
+    'adm-torneo': () => run(cargarTorneo, 'Grupos y horario cargados'),
     'demo-live': () => run(() => Store.action('demoEnJuego', {}, adminPin()), '¡Rueda el balón! Míralo en Partidos'),
     'demo-sim': () => run(() => Store.action('demoSimular', {}, adminPin()), 'Partido simulado'),
     'demo-sim-groups': () => run(() => Store.action('demoSimular', { liguilla: true }, adminPin()), 'Fase de grupos simulada'),
