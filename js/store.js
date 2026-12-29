@@ -327,6 +327,8 @@ const Store = (() => {
       setRaw(db);
       return { ok: true };
     }
+    // La Hoja guarda el marcador en su propio orden de local y visitante.
+    if (accion === 'resultado' && state && state.partidos.some(m => m.id === datos.partido && m.alReves)) datos = Logic.voltear(datos);
     let j;
     for (let intento = 0; intento < 3; intento++) {
       const r = await fetch(CONFIG.API_URL, {

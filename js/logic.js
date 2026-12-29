@@ -51,6 +51,9 @@ const Logic = (() => {
     return s;
   }
 
+  // Cambia de lado un marcador (para los partidos que se enseñan al revés que en la Hoja).
+  const voltear = o => ({ ...o, gol_local: o.gol_visitante, gol_visitante: o.gol_local, pen_local: o.pen_visitante, pen_visitante: o.pen_local });
+
   // Pone los grupos y el horario de CONFIG.TORNEO donde la Hoja sigue con los de fábrica.
   // En s.sinGuardar queda lo que todavía falta por guardar en la Hoja.
   function conTorneo(s, T) {
@@ -70,6 +73,10 @@ const Logic = (() => {
       t.nombre = e.nombre;
       if (e.color) t.color = e.color;
     });
+    s.partidos = s.partidos.map(m => m.visitante && T.AL_REVES[m.id] === m.visitante
+      ? { ...voltear(m), local: m.visitante, visitante: m.local, alReves: true } : m);
+    const orden = id => { const i = T.EQUIPOS.findIndex(e => e.id === id); return i < 0 ? 99 : i; };
+    s.equipos.sort((a, b) => orden(a.id) - orden(b.id));
     s.partidos.sort((a, b) => a.hora.localeCompare(b.hora));
     return s;
   }
@@ -291,7 +298,7 @@ const Logic = (() => {
   }
 
   return {
-    normalize, conTorneo, parseFecha, kickoffOf, kickoff, enJuego, matchLabel, groupTable, groups, resolveSlot, slotLabel,
+    normalize, conTorneo, voltear, parseFecha, kickoffOf, kickoff, enJuego, matchLabel, groupTable, groups, resolveSlot, slotLabel,
     teamsOf, winnerOf, porraOpen, matchTopScorers, porraPoints, ranking, crowd, pichichi, mvp,
   };
 })();

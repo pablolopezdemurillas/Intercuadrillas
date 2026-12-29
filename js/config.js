@@ -4,7 +4,7 @@ window.CONFIG = {
   // Si se deja vacía, la app funciona en MODO PRUEBA: los datos se guardan solo en este móvil/navegador.
   API_URL: 'https://script.google.com/macros/s/AKfycbzrPSyoPkQm5rwTC3tC899h3sN7f-UmYvnINvrrwFW8rNNj7bp2sYDoG1ZKSNgC2SK27g/exec',
 
-  VERSION: '16', // súbelo junto con CACHE de sw.js en cada publicación
+  VERSION: '17', // súbelo junto con CACHE de sw.js en cada publicación
 
   // Datos del cartel.
   LUGAR: 'Pabellón Europa · Calahorra',
@@ -24,13 +24,15 @@ window.CONFIG = {
   // Rayo CZ ya estaba en A1 con sus jugadores y su escudo: por eso G3 y G5 tienen las horas cambiadas.
   TORNEO: {
     EQUIPOS: [
-      { id: 'A1', nombre: 'Rayo CZ' },
       { id: 'A2', nombre: 'Ñoclock', color: '#4ea1f3' },
+      { id: 'A1', nombre: 'Rayo CZ' },
       { id: 'A3', nombre: 'DVRS', color: '#2fbf71', escudo: 'dvrs' },
       { id: 'B1', nombre: 'Chabola FC', color: '#b07cf0', escudo: 'chabola' },
       { id: 'B2', nombre: 'InmoPiriz', color: '#ef5da8', escudo: 'piriz' },
       { id: 'B3', nombre: 'Aston Birra', color: '#f39a4e', escudo: 'aston' },
     ],
+    // Partidos que en la Hoja están como local-visitante al revés que en el cartel (la Hoja no se toca).
+    AL_REVES: { G1: 'A2' }, // partido: quién sale primero
     HORAS_VIEJAS: { G1: '10:00', G2: '10:40', G3: '11:20', G4: '12:00', G5: '12:40', G6: '13:20', SF1: '18:00', SF2: '18:40', HON: '19:20', FIN: '20:00' },
     HORAS: { G1: '09:00', G2: '09:50', G3: '12:20', G4: '11:30', G5: '10:40', G6: '13:10', SF1: '16:00', SF2: '17:05', HON: '18:10', FIN: '19:15' },
   },
