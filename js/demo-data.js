@@ -38,7 +38,7 @@ function buildDemoState() {
     P('SF1', 'semifinal', '', '16:00', '1A', '2B', 'Semifinal 1'),
     P('SF2', 'semifinal', '', '17:05', '2A', '1B', 'Semifinal 2'),
     P('HON', 'honra', '', '18:10', '3A', '3B', 'El partido de la honra'),
-    P('FIN', 'final', '', '19:15', 'Ganador SF1', 'Ganador SF2', 'Finalissima'),
+    P('FIN', 'final', '', '19:00', 'Ganador SF1', 'Ganador SF2', 'Finalissima'),
   ];
 
   const ajustes = [

@@ -4,7 +4,7 @@ window.CONFIG = {
   // Si se deja vacía, la app funciona en MODO PRUEBA: los datos se guardan solo en este móvil/navegador.
   API_URL: 'https://script.google.com/macros/s/AKfycbzrPSyoPkQm5rwTC3tC899h3sN7f-UmYvnINvrrwFW8rNNj7bp2sYDoG1ZKSNgC2SK27g/exec',
 
-  VERSION: '19', // súbelo junto con CACHE de sw.js en cada publicación
+  VERSION: '20', // súbelo junto con CACHE de sw.js en cada publicación
 
   // Datos del cartel.
   LUGAR: 'Pabellón Europa · Calahorra',
@@ -15,7 +15,7 @@ window.CONFIG = {
 
   PREMIOS: [
     { puesto: 'Campeón', premio: '30 cubatas en Bar CUE (para gastar el mismo día), vale de 100 € en Carnicería Cayo Sáenz y trofeo' },
-    { puesto: 'Subcampeón', premio: 'Vale de 60 € en Carnicería Cayo Sáenz y trofeo' },
+    { puesto: 'Subcampeón', premio: 'Vale de 80 € en Carnicería Cayo Sáenz y trofeo' },
     { puesto: 'Ganador de El partido de la honra', premio: 'Trofeo' },
   ],
 
@@ -34,7 +34,9 @@ window.CONFIG = {
     // Partidos que en la Hoja están como local-visitante al revés que en el cartel (la Hoja no se toca).
     AL_REVES: { G1: 'A2' }, // partido: quién sale primero
     HORAS_VIEJAS: { G1: '10:00', G2: '10:40', G3: '11:20', G4: '12:00', G5: '12:40', G6: '13:20', SF1: '18:00', SF2: '18:40', HON: '19:20', FIN: '20:00' },
-    HORAS: { G1: '09:00', G2: '09:50', G3: '12:20', G4: '11:30', G5: '10:40', G6: '13:10', SF1: '16:00', SF2: '17:05', HON: '18:10', FIN: '19:15' },
+    HORAS: { G1: '09:00', G2: '09:50', G3: '12:20', G4: '11:30', G5: '10:40', G6: '13:10', SF1: '16:00', SF2: '17:05', HON: '18:10', FIN: '19:00' },
+    // Horas que ya se guardaron en la Hoja y luego cambiaron.
+    HORAS_ANTES: { FIN: '19:15' },
   },
 
   // PIN de la organización en modo prueba. Con la Hoja de Google, el PIN de verdad se pone en el script.

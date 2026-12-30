@@ -551,7 +551,7 @@
     view.innerHTML = `${top}
       <div class="section-title">Mañana · Fase de grupos</div>${manana.map(matchCard).join('')}
       <div class="section-title">Tarde · Fase final</div>${tarde.map(matchCard).join('')}
-      <p class="tiny muted center">Fase de grupos: 40 min seguidos. Fase final: 2 × 25 min con 5 min de descanso. ${full() ? 'Toca un partido para ver los goleadores y hacer tu porra.' : 'Toca un partido para ver el resultado.'}</p>
+      <p class="tiny muted center">Fase de grupos y partido de la honra: 2 partes de 15 min. Semifinales y Finalissima: 2 partes de 25 min. Siempre con 5 min de descanso. ${full() ? 'Toca un partido para ver los goleadores y hacer tu porra.' : 'Toca un partido para ver el resultado.'}</p>
       ${full() ? '' : sponsorCard()}`;
   }
 

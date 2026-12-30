@@ -60,9 +60,13 @@ const Logic = (() => {
     s.sinGuardar = { equipos: [], horas: [] };
     if (!T) return s;
     const horasViejas = s.partidos.filter(m => T.HORAS_VIEJAS[m.id] === m.hora).length > 1; // una suelta puede ser un cambio a mano
+    // Con las semifinales ya jugadas, la hora de la Hoja manda: puede ser un retraso puesto ese día.
+    const enSemis = s.partidos.some(m => m.fase === 'semifinal' && m.jugado);
     s.partidos.forEach(m => {
       const h = T.HORAS[m.id];
-      if (!horasViejas || !h || h === m.hora || T.HORAS_VIEJAS[m.id] !== m.hora) return;
+      const vieja = horasViejas && T.HORAS_VIEJAS[m.id] === m.hora;
+      const antes = !enSemis && (T.HORAS_ANTES || {})[m.id] === m.hora;
+      if (!h || h === m.hora || !(vieja || antes)) return;
       s.sinGuardar.horas.push(m.id);
       m.hora = h;
     });
