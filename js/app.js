@@ -22,6 +22,7 @@
   const adminPin = () => localStorage.getItem(PIN_KEY) || '';
   const isAdmin = () => !!adminPin();
 
+  let admLista = '';        // lista de jugadores pegada por la organización
   let drafts = {};          // porras a medio rellenar, por partido
   let modalMatch = null;    // partido abierto en la hoja inferior
   let modalTeam = null;     // equipo abierto en la hoja inferior
@@ -62,7 +63,7 @@
     const src = j && Store.img('jugador:' + j.id);
     if (src) return `<img class="avatar" src="${esc(src)}" style="width:${size}px;height:${size}px" alt="">`;
     const t = j && team(j.equipo);
-    const ini = j ? j.nombre.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() : '?';
+    const ini = j ? j.nombre.trim().split(/\s+/).map(w => w.replace(/^0+(?=\d)/, '')[0]).slice(0, 2).join('').toUpperCase() : '?';
     return `<span class="avatar ini" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.38)}px;background:${esc(t ? t.color : '#8b9cad')}">${esc(ini)}</span>`;
   }
   const canEditPhoto = j => isAdmin() || user.jugador === j.id;
@@ -115,6 +116,28 @@
       }
       await Store.action(accion, datos, adminPin());
     }
+  }
+
+  // Jugadores de la lista pegada que todavía no están en la Hoja.
+  function listaNueva() {
+    const ya = new Set(S().jugadores.map(L.claveJugador));
+    return L.leerLista(admLista, S().equipos, admTeam).filter(j => !ya.has(j.clave));
+  }
+  function listaInfo() {
+    if (!admLista.trim()) return '';
+    const todos = L.leerLista(admLista, S().equipos, admTeam), n = listaNueva();
+    const c = S().equipos.map(t => [t, n.filter(j => j.equipo === t.id)]).filter(x => x[1].length);
+    return `${c.map(([t, l]) => `<p class="small" style="margin:8px 0 0"><b>${esc(t.nombre)} (${l.length}):</b> ${l.map(j => esc(j.nombre)).join(', ')}</p>`).join('')}
+      ${todos.length > n.length ? `<p class="tiny muted" style="margin:8px 0 0">Ya apuntados, no se repiten: ${todos.length - n.length}.</p>` : ''}
+      ${n.length ? `<button class="btn block primary" style="margin-top:10px" data-a="adm-lista">Añadir ${n.length} ${n.length === 1 ? 'jugador' : 'jugadores'}</button>` : ''}`;
+  }
+  async function cargarLista() {
+    const l = listaNueva();
+    for (let i = 0; i < l.length; i++) {
+      toast(`Añadiendo ${i + 1} de ${l.length}…`);
+      await Store.action('jugadorNuevo', { equipo: l[i].equipo, nombre: l[i].nombre, dorsal: '' }, adminPin());
+    }
+    admLista = '';
   }
 
   async function run(fn, okMsg) {
@@ -466,7 +489,7 @@
       <p class="muted">${full() ? 'Horarios, resultados, clasificación y la porra. Dinos quién eres y cuál es tu cuadrilla.' : 'Horarios, resultados y clasificación. Elige tu cuadrilla y te enseñamos cuándo jugáis.'}</p>
       ${installCard(true)}
       ${full() ? `<label class="fld" for="onb-name">Tu nombre (sale en la clasificación de la porra)</label>
-      <input type="text" id="onb-name" maxlength="30" placeholder="Escribe tu nombre" value="${esc(user.nombre)}">` : ''}
+      <input type="text" id="onb-name" maxlength="30" placeholder="Escribe tu nombre" value="${esc($('#onb-name') ? $('#onb-name').value : user.nombre)}">` : ''}
       <div class="section-title">${full() ? 'Tu cuadrilla' : '¿Cuál es tu cuadrilla?'}</div>
       <div class="team-grid">
         ${s.equipos.map(t => `<button data-a="onb-team" data-v="${esc(t.id)}" class="${onbTeam === t.id ? 'on' : ''}">${teamMark(t, 26)}<span class="nm">${esc(t.nombre)}</span></button>`).join('')}
@@ -551,7 +574,7 @@
     view.innerHTML = `${top}
       <div class="section-title">Mañana · Fase de grupos</div>${manana.map(matchCard).join('')}
       <div class="section-title">Tarde · Fase final</div>${tarde.map(matchCard).join('')}
-      <p class="tiny muted center">Fase de grupos y partido de la honra: 2 partes de 15 min. Semifinales y Finalissima: 2 partes de 25 min. Siempre con 5 min de descanso. ${full() ? 'Toca un partido para ver los goleadores y hacer tu porra.' : 'Toca un partido para ver el resultado.'}</p>
+      <p class="tiny muted center">Fase de grupos y partido de la honra: 2 partes de 18 min. Semifinales y Finalissima: 2 partes de 25 min. Siempre con 5 min de descanso. ${full() ? 'Toca un partido para ver los goleadores y hacer tu porra.' : 'Toca un partido para ver el resultado.'}</p>
       ${full() ? '' : sponsorCard()}`;
   }
 
@@ -745,7 +768,11 @@
       <div style="margin-top:8px">${pl.map(j => `<div class="line-item">${avatar(j, 36)}<span class="muted small" style="width:30px">${esc(j.dorsal ? '#' + j.dorsal : '')}</span><span class="grow">${esc(j.nombre)}</span>
         <button class="btn sm" data-a="photo-edit" data-clave="jugador:${esc(j.id)}">📷</button>
         <button class="icon-btn" title="Quitar jugador" data-a="adm-del-player" data-id="${esc(j.id)}">✕</button></div>`).join('') || '<p class="muted small">Sin jugadores.</p>'}</div>
-      <div class="row" style="margin-top:8px"><input type="text" id="np-name" placeholder="Nombre" maxlength="30" style="flex:3"><input type="text" id="np-dorsal" placeholder="Dorsal" maxlength="3" inputmode="numeric" style="flex:1"><button class="btn sm primary" data-a="adm-add-player">Añadir</button></div>`;
+      <div class="row" style="margin-top:8px"><input type="text" id="np-name" placeholder="Nombre" maxlength="30" style="flex:3"><input type="text" id="np-dorsal" placeholder="Dorsal" maxlength="3" inputmode="numeric" style="flex:1"><button class="btn sm primary" data-a="adm-add-player">Añadir</button></div>
+      <p class="small" style="margin:16px 0 6px"><b>O pega una lista entera</b></p>
+      <p class="tiny muted" style="margin:0 0 6px">Un jugador por línea. Van al equipo elegido arriba, o pon el nombre de cada equipo en su propia línea. Los DNI se quitan solos.</p>
+      <textarea id="np-lista" rows="5" placeholder="DVRS&#10;Nombre Apellido&#10;Nombre Apellido">${esc(admLista)}</textarea>
+      <div id="np-info">${listaInfo()}</div>`;
     const timesHtml = s.partidos.map(m => {
       const { home, away } = L.teamsOf(s, m);
       return `<div class="line-item"><span class="grow small"><b>${esc(L.matchLabel(m))}</b><br><span class="muted">${esc(home ? team(home).nombre : L.slotLabel(s, m.local))} – ${esc(away ? team(away).nombre : L.slotLabel(s, m.visitante))}</span></span>
@@ -776,7 +803,7 @@
           Se aplica a todos los móviles en menos de un minuto y no se borra nada al cambiar.</p>
       </div>
       <details class="adm"><summary>Equipos</summary><div class="in">${teamsHtml}</div></details>
-      <details class="adm" ${full() ? '' : 'style="display:none"'}><summary>Jugadores</summary><div class="in">${playersHtml}</div></details>
+      <details class="adm" ${admLista ? 'open' : ''}><summary>Jugadores</summary><div class="in">${playersHtml}</div></details>
       <details class="adm"><summary>Horarios y fecha</summary><div class="in">
         <div class="line-item"><span class="grow small"><b>Fecha del torneo</b></span><input type="date" style="width:160px" value="${esc(s.ajustes.fecha)}" data-a="adm-fecha"></div>
         ${timesHtml}</div></details>
@@ -1011,7 +1038,8 @@
     if (Store.error) banner += `<div class="banner err">Sin conexión. Mostrando los últimos datos${Store.lastUpdate ? ' (' + hhmm(Store.lastUpdate) + ')' : ''}.</div>`;
     $('#banner').innerHTML = banner;
 
-    if (!user.listo) return renderOnboarding();
+    // Quien entró con la app sencilla no puso su nombre, y en la porra hace falta.
+    if (!user.listo || (full() && !user.nombre)) return renderOnboarding();
     $('#tabbar').classList.remove('hidden');
     const cur = tab();
     $$('#tabbar a').forEach(a => {
@@ -1079,7 +1107,7 @@
       run(() => Store.action('porra', { dispositivo: user.dispositivo, nombre: user.nombre, partido: id, ganador: d.ganador, goleador: d.goleador }), 'Porra guardada');
     },
     'save-team': () => {
-      user.equipo = $('#pf-team').value;
+      user.equipo = onbTeam = $('#pf-team').value;
       saveUser(); toast('Cuadrilla guardada'); render(true);
     },
     'adm-modo': el => {
@@ -1180,6 +1208,12 @@
       run(() => Store.action('jugadorNuevo', { equipo: admTeam, nombre, dorsal: $('#np-dorsal').value.trim() }, adminPin()), 'Jugador añadido')
         .then(() => { const det = $$('details.adm')[1]; if (det) det.open = true; });
     },
+    'adm-lista': () => {
+      const n = listaNueva().length;
+      if (!n || !confirm(`¿Añadir ${n} ${n === 1 ? 'jugador' : 'jugadores'}? Puede tardar un par de minutos: no cierres la app.`)) return;
+      run(cargarLista, 'Jugadores añadidos')
+        .then(() => { const det = $$('details.adm')[1]; if (det) det.open = true; });
+    },
     'adm-del-player': el => {
       if (!confirm('¿Quitar a ' + playerName(el.dataset.id) + '?')) return;
       run(() => Store.action('jugadorBorrar', { id: el.dataset.id }, adminPin()), 'Jugador quitado')
@@ -1231,6 +1265,7 @@
 
   document.addEventListener('input', e => {
     if (e.target.dataset && e.target.dataset.a === 'adm-goals') rerenderScorers();
+    if (e.target.id === 'np-lista') { admLista = e.target.value; $('#np-info').innerHTML = listaInfo(); }
   });
 
   document.addEventListener('focusout', () => {

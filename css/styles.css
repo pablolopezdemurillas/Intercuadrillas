@@ -23,7 +23,7 @@ body {
   -webkit-tap-highlight-color: transparent;
   padding-bottom: calc(76px + var(--safe-b));
 }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 a { color: inherit; }
 h2, h3, h4 { margin: 0; }
 
@@ -173,7 +173,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-variant-numeric: tabula
 .btn:disabled { opacity: .45; cursor: default; }
 .icon-btn { background: none; border: 0; color: var(--muted); padding: 6px; cursor: pointer; font-size: 16px; }
 
-input[type=text], input[type=number], input[type=password], input[type=time], input[type=date], select {
+input[type=text], input[type=number], input[type=password], input[type=time], input[type=date], select, textarea {
   width: 100%; padding: 10px 12px; border-radius: 10px;
   border: 1px solid var(--line); background: #0f1821;
   outline: none;
@@ -323,7 +323,8 @@ label.card.upl { display: block; }
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
   padding: 6px 2px; border-radius: 12px; border: 1px solid transparent; background: #0f1821; cursor: pointer; min-width: 0;
 }
-.face .fn { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.face .fn { font-size: 11px; max-width: 100%; overflow: hidden; text-align: center; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--text); }
+.faces-grid > p { grid-column: 1 / -1; margin: 0; }
 .face.on { border-color: var(--accent); background: rgba(47, 191, 113, .16); }
 .face.on .avatar { box-shadow: 0 0 0 3px var(--accent); }
 .avatar.extra { background: var(--card2) !important; color: var(--muted); font-size: 14px !important; }

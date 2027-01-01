@@ -51,6 +51,33 @@ const Logic = (() => {
     return s;
   }
 
+  const liso = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const claveJugador = j => j.equipo + ':' + liso(j.nombre);
+
+  // Lee una lista de jugadores pegada de WhatsApp, uno por línea. Una línea con el nombre de un equipo cambia de equipo.
+  // Quita DNI, teléfonos, paréntesis y numeración: la app es pública y solo deben salir los nombres.
+  function leerLista(texto, equipos, porDefecto) {
+    const out = [], vistos = new Set();
+    let equipo = porDefecto;
+    String(texto || '').split(/\r?\n/).forEach(l => {
+      l = l.replace(/\([^)]*\)?/g, ' ')
+        .replace(/(^|[^a-z0-9])[xyz]?-?\d[\d.]{6,}\s*-?\s*([a-z](?![a-zà-ÿ]))?/gi, '$1 ')
+        .replace(/^\s*(\d{1,2}\s*[.)-]|[-•*·])\s*/, '');
+      const clave = liso(l.replace(/\b(lista|torneo|equipo|jugadores)\b/gi, ' '));
+      if (!clave) return;
+      const t = equipos.find(e => { const n = liso(e.nombre); return clave === n || (clave.length > 3 && n.startsWith(clave)); });
+      if (t) { equipo = t.id; return; }
+      if (/=/.test(l) || /^\s*(m[ií]ster|entrenador|preparador|delegado)/i.test(l)) return;
+      const nombre = l.replace(/[:;,.\s–-]+$/, '').trim().replace(/\s+/g, ' ').split(' ')
+        .map(p => /^(de|del|la|los|y)$/.test(p) ? p : p.charAt(0).toUpperCase() + p.slice(1)).join(' ').slice(0, 30);
+      const j = { equipo, nombre, clave: claveJugador({ equipo, nombre }) };
+      if (!liso(nombre) || vistos.has(j.clave)) return;
+      vistos.add(j.clave);
+      out.push(j);
+    });
+    return out;
+  }
+
   // Cambia de lado un marcador (para los partidos que se enseñan al revés que en la Hoja).
   const voltear = o => ({ ...o, gol_local: o.gol_visitante, gol_visitante: o.gol_local, pen_local: o.pen_visitante, pen_visitante: o.pen_local });
 
@@ -70,6 +97,8 @@ const Logic = (() => {
       s.sinGuardar.horas.push(m.id);
       m.hora = h;
     });
+    // Los jugadores de relleno ("Jugador 1 A2") no se enseñan: un equipo sin lista sale vacío.
+    s.jugadores = s.jugadores.filter(j => !/^Jugador \d+ [AB]\d$/.test(j.nombre));
     T.EQUIPOS.forEach(e => {
       const t = s.equipos.find(x => x.id === e.id);
       if (!t || t.nombre !== 'Equipo ' + e.id) return;
@@ -302,7 +331,7 @@ const Logic = (() => {
   }
 
   return {
-    normalize, conTorneo, voltear, parseFecha, kickoffOf, kickoff, enJuego, matchLabel, groupTable, groups, resolveSlot, slotLabel,
+    normalize, conTorneo, leerLista, claveJugador, voltear, parseFecha, kickoffOf, kickoff, enJuego, matchLabel, groupTable, groups, resolveSlot, slotLabel,
     teamsOf, winnerOf, porraOpen, matchTopScorers, porraPoints, ranking, crowd, pichichi, mvp,
   };
 })();
